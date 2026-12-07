@@ -1,0 +1,15 @@
+# Claude Code machine-local settings
+.claude/settings.local.json
+
+# Build outputs (arduino-cli --output-dir, exported binaries)
+build/
+*.bin
+*.elf
+*.map
+
+# Python
+__pycache__/
+*.pyc
+
+# Reference screenshots kept local (not part of the source)
+/image*.png
