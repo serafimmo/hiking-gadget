@@ -1,7 +1,11 @@
 # Home: date and battery on top, the clock in the middle, climate along the bottom.
-# '#' pushes a detail table in from the right (and back), '*' turns the screen off.
+# '#' pushes the next view in from the right: details, temperature of the day, humidity of the
+# day, the clock again. '*' goes straight back to the clock; on the clock it turns the screen
+# off. Holding '#' on the clock is the torch.
 # When the minute ticks over on screen, the digits that change roll up in their own cells.
-from core.buttons import BACK, EV_PRESS, OK
+# Nothing is redrawn until something shown changes: see changed().
+from core.buttons import BACK, EV_LONG, EV_PRESS, OK
+from services.history import HUM, TEMP
 from ui import icons
 from ui import motion as M
 from ui import theme as T
@@ -9,11 +13,15 @@ from ui import widgets as Wg
 from ui.font import CENTER, RIGHT
 from ui.i18n import tr
 from ui.screens.base import Screen
+from ui.screens.graph import Graph
+from ui.screens.torch import Torch
 
 TIME_Y = T.centre(7, T.BOTTOM - 7, 32)      # 15: 8 blank rows above and below the digits
 ICON_GAP = 2
-PUSH = 120                                  # detail sits one content width to the right
+PUSH = 120                                  # the next view sits one content width to the right
 ROW_PITCH = 13                              # detail baselines 22, 35, 48, 61
+CLOCK, DETAIL, TEMP_DAY, HUM_DAY = range(4)  # the views, in the order of '#'
+VIEWS = 4
 TICK_GAP = 2000                             # a minute change counts as a tick only if the
                                             # previous minute was on screen just before
 
@@ -25,47 +33,112 @@ def group_xs(widths):
     return x0, (x0 + widths[0] + x2 - widths[1]) // 2, x2
 
 
+def battery_moves(b):
+    """True while the battery icon animates: it blinks when low, fills up while charging."""
+    return b.low() or b.charging() and Wg.battery_fill(b.pct()) < Wg.BATT_FILL
+
+
 class Home(Screen):
     def __init__(self, app):
         super().__init__(app)
-        self.detail = False
-        self._push = None       # (t0, page position at t0): 0 = clock, 1000 = detail
+        self.view = CLOCK
+        self._to = 0            # position of the view on the strip clock, details, ..., clock
+        self._back = None       # strip position '*' put the clock at, while it slides back
+        self._push = None       # (t0, strip position at t0 in permille of a view)
+        self.graphs = {TEMP_DAY: Graph(app, TEMP), HUM_DAY: Graph(app, HUM)}
         self._roll = None       # (t0, time string before the tick)
-        self._min = None        # last minute of day drawn on the clock page, its text and time
+        self._min = None        # last minute of day drawn on the clock page, its text
         self._min_s = None
-        self._min_at = 0
+        self._min_at = 0        # when the clock was last being watched
+        self._shown = None      # what the last drawn frame showed
+
+    @property
+    def detail(self):
+        return self.view == DETAIL
+
+    @detail.setter
+    def detail(self, on):
+        self.show(DETAIL if on else CLOCK)
+
+    def show(self, view):
+        """Jump to a view, no animation (the screen went dark: it wakes on the clock)."""
+        self.view = self._to = view
+        self._push = self._back = None
+        if view in self.graphs:
+            self.graphs[view].open()
 
     def interval(self, now):
         if self._push and M.active(now, self._push[0], M.BASE) \
                 or self._roll and M.active(now, self._roll[0], M.BASE):
             return M.FRAME_MS
-        return self.app.ms_to_next_second()
+        if self.view != CLOCK:
+            return 0
+        if battery_moves(self.app.battery):
+            return self.app.ms_to_next_second()
+        return 60000 - self.app.hal.wall_ms() % 60000 + 3
+
+    def changed(self, now):
+        """True when the frame on the panel is out of date. The app asks on every pass of the
+        main loop while this page is in front, so nothing here needs a redraw period."""
+        if self.view == CLOCK and now - self._min_at <= TICK_GAP:
+            self._min_at = now          # still watched: the next minute change is a tick
+        return self._state(now) != self._shown
+
+    def _state(self, now):
+        g = self.graphs.get(self.view)
+        if g:
+            return g.shown(now)
+        a = self.app
+        b = a.battery
+        c = self._climate()
+        c = c and (c.t10, (c.rh10 + 5) // 10, c.dew10)
+        if self.view == DETAIL:
+            return c, b.mv // 10
+        return (c, a.hal.wall_ms() // 60000 if a.clock_known() else None, a.timer_running(),
+                a.sw.running, Wg.battery_fill(b.pct()), b.charging(), b.low())
 
     def on_key(self, kind, key, now):
-        if kind == EV_PRESS and key == OK:
-            self._push = (now, self._page(now))     # retargets from wherever the push is
-            self.detail = not self.detail
+        if kind == EV_LONG and key == OK and self.view == CLOCK:
+            self.show(CLOCK)
+            self.app.open_overlay(Torch(self.app, now))
             return True
-        if kind == EV_PRESS and key == BACK:
+        if kind != EV_PRESS or key not in (OK, BACK):
+            return False
+        if key == BACK and self.view == CLOCK:
             self.app.screen_off(now)
             return True
-        return False
+        if self._back is not None:      # the clock is still sliding back: it lands at once
+            self.show(CLOCK)
+        p = self._page(now)             # retargets from wherever the push is
+        if key == OK:
+            self._to += 1
+            self.view = self._to % VIEWS
+            if self.view in self.graphs:
+                self.graphs[self.view].open()
+        else:                           # the clock comes in from the left
+            left = p // 1000
+            self._to = left if left % VIEWS == CLOCK else left - 1
+            self._back = self._to
+            self.view = CLOCK
+        self._push = (now, p)
+        return True
 
     def hints(self, now):
-        return None, None
+        return (None, None) if self.view == CLOCK else ("next", "back")
 
     def _page(self, now):
-        """Page position 0..1000 (eased): where the '#' push is right now."""
-        to = 1000 if self.detail else 0
+        """Position on the strip of views, 1000 a view (eased): where the push is right now."""
         p = self._push
-        if p is None:
-            return to
-        q = M.progress(now, p[0], M.BASE)
-        if q >= 1000:
-            self._push = None
-            return to
-        return M.lerp(p[1], to, M.ease_out(q))
+        if p is not None:
+            q = M.progress(now, p[0], M.BASE)
+            if q < 1000:
+                return M.lerp(p[1], self._to * 1000, M.ease_out(q))
+            self._push = self._back = None
+        self._to = self.view
+        return self._to * 1000
 
+    def _view_at(self, i):
+        return CLOCK if self._back is not None and i <= self._back else i % VIEWS
     # --- data helpers ----------------------------------------------------------------------
     def _time_str(self):
         a = self.app
@@ -97,17 +170,22 @@ class Home(Screen):
     # --- drawing ---------------------------------------------------------------------------
     def draw(self, fb, now):
         pos = self._page(now)
-        if pos == 0:
-            self._draw_main(fb, now)
-        elif pos == 1000:
-            self._draw_detail(fb)
-        else:
-            ox = -(PUSH * pos // 1000)
-            self._draw_main(fb, now, ox)
-            self._draw_detail(fb, ox + PUSH)
+        i, part = pos // 1000, pos % 1000
+        ox = -(PUSH * part // 1000)
+        self._draw_view(fb, self._view_at(i), now, ox)
+        if part:
+            self._draw_view(fb, self._view_at(i + 1), now, ox + PUSH)
             fb.fill_rect(0, 0, T.LEFT, T.H, 0)                  # clip to the content area
             fb.fill_rect(T.RIGHT, 0, T.W - T.RIGHT, T.H, 0)     # (the rail is drawn after)
+        self._shown = self._state(now)
 
+    def _draw_view(self, fb, view, now, ox):
+        if view == CLOCK:
+            self._draw_main(fb, now, ox)
+        elif view == DETAIL:
+            self._draw_detail(fb, ox)
+        else:
+            self.graphs[view].draw(fb, now, ox)
     def _draw_main(self, fb, now, ox=0):
         a = self.app
         s, f = self._time_str()

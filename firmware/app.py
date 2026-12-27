@@ -12,6 +12,7 @@ from services.battery import Battery
 from services.climate import Climate
 from services.clock import Clock
 from services.compass import Compass
+from services.history import History
 from services.stopwatch import Stopwatch
 from services.timer import DONE, RUN, Timer
 from ui import i18n
@@ -27,6 +28,7 @@ from ui.screens.settings import SettingsScreen
 from ui.screens.stopwatch import StopwatchScreen
 from ui.screens.sun import SunScreen
 from ui.screens.timer import TimerScreen
+from ui.screens.torch import Torch
 
 VERSION = "3.0"
 HOME, STOPWATCH, TIMER, COMPASS, SUN, SETTINGS = range(6)      # carousel order
@@ -78,6 +80,7 @@ class App:
         base = rtcstate.load(self, PAGES)
         if base is not None:
             self._mbase = base
+        self.history = History(root + "climate.bin", base)
         now = self.mono()
         self.power = P.Power(now)
         self.screens = [Home(self), StopwatchScreen(self), TimerScreen(self),
@@ -89,6 +92,7 @@ class App:
         self.redraw = True
         self.next_frame = now
         self._lit = None
+        self._torch = False
         self.light = Backlight(hal)
         self._bat_next = now
         self._vib = False
@@ -165,8 +169,12 @@ class App:
             self._sensors(now)
             if self.battery.cutoff() and not isinstance(self.overlay, O.LowBattery):
                 self.open_overlay(O.LowBattery(self, now))
+            if self.idx == HOME and not self.overlay and self.screens[HOME].changed(now):
+                self.redraw = True
             if self.redraw or now >= self.next_frame or self.trans:
                 self.render(now)
+        elif self.history.due(now) and self.climate.sample(now, self.settings.get("t_off")):
+            self.history.add(now, self.climate.raw10, self.climate.rh10)
         self._vibro(now)
         self._sleep(now, state)
 
@@ -264,7 +272,8 @@ class App:
 
     # --- power -----------------------------------------------------------------------------
     def _apply_power(self, state, now):
-        if state == self._lit:
+        torch = isinstance(self.overlay, Torch)         # it wants all the light there is
+        if state == self._lit and torch == self._torch:
             return
         if state == P.OFF:
             self.hal.display_on(False)
@@ -272,6 +281,7 @@ class App:
             self.settings.flush()
             self.persist()
             self.light.dark()
+            self.screens[HOME].show(0)          # it wakes on the clock
         else:
             if self._lit == P.OFF or self._lit is None:
                 self.hal.display_on(True)
@@ -282,9 +292,10 @@ class App:
             if state == P.DIM:
                 self.light.to(now, DIM_CONTRAST, M.SLOW, M.ease_in_out)
             else:
-                self.light.to(now, CONTRAST[self.settings.get("bright")],
-                              0 if isinstance(self.overlay, O.Alarm) else M.BASE, M.ease_out)
+                self.light.to(now, 255 if torch else CONTRAST[self.settings.get("bright")],
+                              0 if torch or isinstance(self.overlay, O.Alarm) else M.BASE, M.ease_out)
         self._lit = state
+        self._torch = torch
 
     def _sleep(self, now, state):
         hal = self.hal
@@ -301,7 +312,7 @@ class App:
                 ms = min(ms, 1000)          # below cutoff once: confirm quickly
             if kind == P.SLEEP_LIGHT:
                 self.persist()
-                hal.light_sleep(ms)
+                hal.light_sleep(min(ms, self.history.ms_to_next(now)))
                 self._after_sleep()
             else:
                 hal.nap(ms, False)
@@ -335,6 +346,7 @@ class App:
         self.off = manual
         self.settings.flush()
         self.clock.save()
+        self.history.save()
         self.persist()
         self.compass_active(False, now)
         self.hal.display_on(False)
@@ -345,7 +357,8 @@ class App:
 
     # --- sensors -----------------------------------------------------------------------------
     def _sensors(self, now):
-        self.climate.poll(now, self.settings.get("t_off"), self.settings.get("heat_min"))
+        if self.climate.poll(now, self.settings.get("t_off"), self.settings.get("heat_min")):
+            self.history.add(now, self.climate.raw10, self.climate.rh10)
         if now >= self._bat_next:
             self.battery.feed(self.hal.battery_mv())
             self._bat_next = now + (1000 if self.battery.low_count else BATTERY_MS)
