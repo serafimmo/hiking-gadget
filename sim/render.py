@@ -340,9 +340,8 @@ def edge_states(tmp):
 
     def cal_done(a, now):
         ov = O.Calibrate(a, now)
-        for x, y, z in ((-4000, -4000, -4000), (4000, 4000, 4000)):
+        for x, y, z in states_compass.turned(400):
             ov.feed(x, y, z)
-        ov.cal.n = 400
         assert ov.cal.progress() >= 100
         return ov
     add(("Calibration: done", frame(a, 3, overlay=cal_done)))
