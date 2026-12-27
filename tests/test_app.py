@@ -93,7 +93,7 @@ def test_timer_fires_on_another_screen_with_display_off(tmp_path):
     assert isinstance(a.overlay, O.Alarm) and a.power.state == P.ON and hal.disp
     fired = a.timer.fired
     assert abs(fired - a.timer.end) == 0
-    hal.press(B.BACK)                            # any key stops the alarm
+    hal.press(B.OK)                              # any key but '*' just stops the alarm
     run(a, 200)
     assert a.overlay is None and a.timer.state == tm.IDLE
 

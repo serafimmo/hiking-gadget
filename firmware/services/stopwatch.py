@@ -49,6 +49,15 @@ class Stopwatch:
             i -= 1
         return out
 
+    def lap_rows(self):
+        """Every lap that is still known, newest first: [(first, last, ms)]. first == last for
+        a single lap. When older splits were dropped, the oldest one kept has no predecessor:
+        its row covers all laps from 1 up to it, so the rows always add up to the last split."""
+        out = [(n, n, ms) for n, ms in self.last_laps(MAX_SPLITS)]
+        if len(out) < len(self.splits):
+            out.append((1, self.laps - len(out), self.splits[0]))
+        return out
+
     def current_lap(self, now):
         return self.elapsed(now) - (self.splits[-1] if self.splits else 0)
 

@@ -1,9 +1,10 @@
 # Stopwatch: '#' start/stop (on key-down, so timing is exact), '*' lap while running,
-# reset while stopped. Laps: the running one and the last finished one below the time.
+# reset while stopped, '*' held: the list of all laps (laps.py). Once there is a lap to list,
+# a short '*' acts on its release, but the lap is timed from the press. Laps: the running one and the last finished one below the time.
 # Motion: a lap drops the finished lap into the "last" row and slides the new one in under
 # the rule; the first lap lifts the digits and raises the lap block; reset rolls the digits
 # back to zero and lets the lap block fall away.
-from core.buttons import BACK, EV_DOWN, OK
+from core.buttons import BACK, EV_DOWN, EV_LONG, EV_PRESS, OK
 from core.timeutil import fmt_hms
 from ui import gfx, icons
 from ui import motion as M
@@ -13,6 +14,7 @@ from ui.font import RIGHT
 from ui.i18n import tr
 from ui.screens.base import Screen
 from ui.screens.home import TIME_Y as CLOCK_Y
+from ui.screens.laps import LapList, lap_str
 
 TIME_Y = T.centre(7, T.BOTTOM, 24)          # 22: centred under the header
 SEP_Y = 44                                  # dotted rule above the two lap rows (caps 48.., 56..61)
@@ -21,11 +23,6 @@ FRAC_GAP = 2                                # main digits to ".cc": the dot sits
 ROW = 8                                     # lap row pitch
 DROP = T.H - SEP_Y + 4                      # lap block travel: off screen with margin, so the
                                             # ease-out tail never lingers on the bottom edge
-
-
-def lap_str(ms):
-    main, frac = fmt_hms(ms)
-    return main + ("." + frac if frac else "")
 
 
 def time_parts(ms):
@@ -45,34 +42,58 @@ class StopwatchScreen(Screen):
         self._lay = None        # (t0, layout position at t0): 0 = time alone, 1000 = with laps
         self._shift = None      # t0 of the lap rows moving down one row
         self._reset = None      # (t0, main, frac, x main, x frac, lap rows) as shown before reset
+        self._held = None       # when '*' went down, until it turns out short or long
+
+    def leave(self, now):
+        self._held = None
 
     def on_key(self, kind, key, now):
         sw = self.app.sw
-        if kind != EV_DOWN:
-            return False
-        if key == OK:
+        if key == OK and kind == EV_DOWN:
+            if self._held is not None and self.app.buttons.state & BACK:    # both down: lap first
+                self._short(self._held, now)
             sw.toggle(now)
-        elif key == BACK:
-            if sw.running:
-                pos = self._layout(now)
-                sw.lap(now)
-                if sw.laps > 1 and pos == 1000:
-                    self._shift = now
-                else:
-                    self._lay = (now, pos)
-            elif not sw.idle():
-                pos = self._layout(now)
-                rows = self._rows(now, False) if pos else ()
-                self._reset = (now,) + time_parts(sw.elapsed(now)) + (rows,)
-                sw.reset()
-                self._lay = (now, pos)
-                self._shift = None
-            else:
+        elif key == BACK and kind == EV_DOWN:
+            if sw.last_laps(1):
+                self._held = now
                 return False
+            if not self._short(now, now):       # nothing to list: act at once
+                return False
+        elif key == BACK and self._held is not None and kind == EV_PRESS:
+            self._short(self._held, now)
+        elif key == BACK and self._held is not None and kind == EV_LONG:
+            self._held = None
+            self.app.open_overlay(LapList(self.app, now))
+            return True
         else:
             return False
         self.app.persist()
         return True
+
+    def _short(self, t, now):
+        """A short '*' pressed at t: lap while running, reset while stopped."""
+        sw = self.app.sw
+        self._held = None
+        if sw.running:
+            pos = self._layout(now)
+            sw.lap(t)
+            if sw.laps > 1 and pos == 1000:
+                self._shift = now
+            else:
+                self._lay = (now, pos)
+        elif not sw.idle():
+            pos = self._layout(now)
+            rows = self._rows(now, False) if pos else ()
+            self._reset = (now,) + time_parts(sw.elapsed(now)) + (rows,)
+            sw.reset()
+            self._lay = (now, pos)
+            self._shift = None
+        else:
+            return False
+        return True
+
+    def holds(self, now):
+        return False, bool(self.app.sw.last_laps(1))
 
     def interval(self, now):
         if self._busy(now):
