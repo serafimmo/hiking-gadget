@@ -1,3 +1,5 @@
+[Русский](DESIGN.md)
+
 # Design system
 
 One source of truth for every screen. The pictures are drawn by the code that runs on the gadget, so they match the OLED pixel for pixel: [screens](design/en/screens.png), [features](design/en/features.png), [edge cases](design/en/edges.png), [compass](design/en/compass.png).
@@ -48,6 +50,31 @@ ASCII art in `firmware/ui/icons.py`, one set, one rule book.
 - No data is `--`. Humidity is a whole number: the sensor is good for 1 %, tenths would be noise.
 - A text never repeats the hint beside a key.
 
+## Keys
+
+| Page | `#` | `*` | Hold `#` | Hold `*` |
+|---|---|---|---|---|
+| Clock | next view | back to the clock / screen off | torch | |
+| Stopwatch | start / stop | lap (running), reset (stopped) | | lap list |
+| Timer | start / pause / resume | preset (idle), +1 min (running), reset (paused) | | own time |
+| Compass | lock the bearing / release | calibration | dial a bearing | |
+| Sun | sun / moon | | | |
+| Settings | enter, change, save | back, cancel | | |
+| Alarm | dismiss | +1 min | | |
+
+The first press on a dark screen only wakes it.
+
+## Pages of 3.0
+
+- **Clock views.** The clock itself does not change and shows no hints. `#` goes on: details, temperature of the day, humidity of the day. Waking up always opens the clock.
+- **Graph.** On the left the name, the current value large, the high ▲ and the low ▼. On the right a 24-hour line ending in a small square, "now"; the same triangles sit at the extremes, dotted lines mark 00, 06, 12 and 18 o'clock. The scale is never narrower than 4° or 20 %, so a flat day looks flat. Missing data is a break in the line.
+- **Laps.** The running lap on top, the fastest and slowest named in words, the total in the header. After 30 laps the older ones are summed in one row ("1-12"), so the numbers still add up.
+- **Own timer duration.** A seventh slot behind a dotted rule. While editing, the minutes slide as a scale under a fixed mark and the header shows when the timer will end. A held arrow steps by 1, then 5, then 15 minutes.
+- **Alarm.** Which timer and how long ago: "5 min timer", "+00:42". The "+1" hint is readable in both phases of the flashing.
+- **Sun.** One large value: time to sunset, at night time to sunrise. The arc of the day is solid where the sun has passed and dotted ahead. At night a hollow sun is under the horizon. `#` shows the moon with the true lit side, mirrored in the southern hemisphere.
+- **Grouped settings.** One list without submenus; the header names the group and rolls to the next one.
+- **Phone setup.** QR code with 2 px modules, dark on a lit background. Three numbered steps, with text beside it for those who cannot scan.
+
 ## Motion
 
 Durations and curves live in `firmware/ui/motion.py`: FAST 120 ms (small answers), BASE 180 ms (pages, cards), SLOW 300 ms (rare big moments).
@@ -66,6 +93,7 @@ Durations and curves live in `firmware/ui/motion.py`: FAST 120 ms (small answers
 | Stopwatch | a new lap drops into the list; reset rolls the digits down to zero |
 | Timer | the pill glides between presets; presets and progress swap by rolling |
 | Compass | a critically damped spring turns the card; the lock mark rises from under the rim |
+| Sun | on opening the sun travels once to its place |
 | Settings | the pill slides like a lens, values turn like a drum, cancel rolls back |
 | Brightness | ramps by cube root, so the eye sees an even change |
 | Off | an old TV: the picture shrinks to a line, the line to a dot |

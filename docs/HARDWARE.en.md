@@ -1,3 +1,5 @@
+[Русский](HARDWARE.md)
+
 # Hardware: what is known and what to verify
 
 Everything marked in the VERIFY table is still an assumption. Stage 1 (`tools/spike/`) checks it on the real board and the result goes here. All firmware settings that depend on it are in one file, `firmware/hal/board.py`.
