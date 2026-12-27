@@ -1,6 +1,7 @@
 """Pictures for the README, made by the real firmware on virtual time.
 
-    python -X utf8 -I sim/media.py [OUT_DIR]      # default docs/media
+    python -X utf8 -I sim/media.py                 # docs/media/ru and docs/media/en
+    python -X utf8 -I sim/media.py OUT_DIR en      # one language into OUT_DIR
 
 hero.png     one frame of each page
 tour.gif     a walk through the pages: real key presses, real animations
@@ -124,16 +125,29 @@ def compass(path):
 
 HERO = ("Clock", "Clock: details (#)", "Stopwatch: running, laps", "Timer: running",
         "Compass: bearing locked", "Settings: list")
+CAPTIONS = {
+    "ru": ("Часы", "Подробно", "Секундомер", "Таймер", "Компас", "Настройки"),
+    "en": ("Clock", "Details", "Stopwatch", "Timer", "Compass", "Settings"),
+}
 
 
 def hero(path, names=HERO, cols=3):
     states = dict(render.all_states(tempfile.mkdtemp()) + render.extra_states(tempfile.mkdtemp()))
-    return sheet([(n.split(":")[0], states[n]) for n in names], path, cols=cols, scale=3)
+    return sheet([(CAPTIONS[render.LANG][i], states[n]) for i, n in enumerate(names)], path,
+                 cols=cols, scale=3)
 
 
-if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(render.ROOT, "docs", "media")
+def make(out, lang):
+    render.LANG = lang
     os.makedirs(out, exist_ok=True)
     for p in (hero(os.path.join(out, "hero.png")), tour(os.path.join(out, "tour.gif")),
               compass(os.path.join(out, "compass.gif"))):
         print(p, os.path.getsize(p) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        make(sys.argv[1], sys.argv[2])
+    else:
+        for code in ("ru", "en"):
+            make(os.path.join(render.ROOT, "docs", "media", code), code)

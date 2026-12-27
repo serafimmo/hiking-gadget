@@ -1,5 +1,5 @@
-# Русские тексты. Ключи те же, что в en.py (проверяет tests/test_i18n.py); прописные хранятся
-# готовыми: на MicroPython .upper() кириллицу не трогает.
+# Russian texts: the default language and the reference table (every key must exist here).
+# Capitals are stored ready made: .upper() on MicroPython ignores Cyrillic.
 T = {
     # --- common ---
     "dec": ",",

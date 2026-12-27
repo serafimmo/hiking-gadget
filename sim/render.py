@@ -2,7 +2,7 @@
 
     python sim/render.py OUT_DIR            # all sheets
     python sim/render.py OUT_DIR --raw      # also one .bin frame per state (for pixdiff)
-    python sim/render.py OUT_DIR --lang ru  # in another UI language
+    python sim/render.py OUT_DIR --lang en  # in English (the default is Russian, as on the gadget)
 
 The firmware code runs unchanged on top of sim/framebuf.py and sim/fakehal.py.
 """
@@ -34,7 +34,7 @@ from ui.screens import overlays as O  # noqa: E402
 WALL = (timeutil.days_from_civil(2026, 12, 7) * 86400 + 11 * 3600 + 27 * 60 + 5) * 1000
 
 
-LANG = "en"                 # language of every app made here (tests switch it)
+LANG = i18n.DEFAULT         # language of every app made here (tests/conftest.py sets English)
 EXTRA = (states_climate, states_time, states_compass, states_sun, states_setup)
 
 

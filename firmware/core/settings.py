@@ -7,7 +7,7 @@ VERSION = 1
 
 # key, default, allowed: tuple of values | (min, max) range for ints | None = any
 SPEC = (
-    ("lang", "en", ("en", "ru")),                    # UI language
+    ("lang", "ru", ("ru", "en")),                    # UI language
     ("tz", "msk", None),                             # city id from core/zones.py
     ("geo", None, None),                             # exact spot [lat, lon] in 1/100 deg, None = city
     ("screen_s", 20, (10, 15, 20, 30, 60, 120)),   # screen-off timeout, s

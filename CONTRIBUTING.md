@@ -8,7 +8,7 @@ first, flash later.
 
     python -X utf8 tools/run_tests.py             # all tests, one process per file
     python -X utf8 tools/run_tests.py ui sun      # only the files whose name contains a word
-    python -X utf8 -I sim/render.py OUT           # design sheets (PNG); --lang ru for Russian
+    python -X utf8 -I sim/render.py OUT           # design sheets (PNG); --lang en for English
     python sim/live.py                            # the gadget in a window (keyboard = keys)
 
 Needs Python 3.10+ with pytest and Pillow.
@@ -33,7 +33,7 @@ Needs Python 3.10+ with pytest and Pillow.
 ## Texts
 
 - Every visible text is `tr("key")` from `ui/i18n.py`, looked up while drawing. Add the key to
-  both `ui/lang/en.py` and `ui/lang/ru.py`, inside the block of your screen.
+  both `ui/lang/ru.py` (the default language) and `ui/lang/en.py`, inside the block of your screen.
 - Titles are capitals, the rest is sentence case. Short plain words, no jargon.
 - Numbers go through `theme.fixed1`, `signed1`, `volts`: the decimal mark depends on the language.
 

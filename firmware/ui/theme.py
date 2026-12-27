@@ -46,7 +46,7 @@ def centre(top, bottom, h):
 
 
 def fixed1(v10):
-    """Tenths to text with the decimal mark of the language: 234 -> '23.4' (ru '23,4').
+    """Tenths to text with the decimal mark of the language: 234 -> '23,4' (en '23.4').
     Only for the S / M / B fonts: the digit fonts have no comma (times keep their '.')."""
     sign = "-" if v10 < 0 else ""
     v = -v10 if v10 < 0 else v10

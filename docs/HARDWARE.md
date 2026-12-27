@@ -1,75 +1,75 @@
-# Hardware: what is known and what to verify
+# Железо Hiking Gadget: что известно и что проверить
 
-Everything marked in the VERIFY table is still an assumption. Stage 1 (`tools/spike/`) checks it on the real board and the result goes here. All firmware settings that depend on it are in one file, `firmware/hal/board.py`.
+Всё помеченное **VERIFY** пока предположение. Его проверяет этап 1 (скрипты `tools/spike/`), результат вписывается сюда. Настройки прошивки, которые от этого зависят, собраны в одном файле `firmware/hal/board.py`.
 
-## Wiring
+## Подключения
 
-| Part | Chip | Bus and pins | Address |
+| Узел | Чип | Шина / пины | Адрес |
 |---|---|---|---|
-| Board | ESP32-S3 SuperMini, TP4054 charger (100 mA). The board has no cell protection, the cell has its own | USB-C, native USB (VID 303A) | |
-| Display | SSD1306 128x64 | I2C0: SCL 11, SDA 10, 400 kHz | 0x3C |
-| Climate | SHT45 | I2C1: SCL 12, SDA 13, 100 kHz | 0x44 |
-| Compass | QMC5883L (GY-273 board) | I2C1, daisy-chained from the SHT45, DRDY not wired | 0x0D |
-| Clock (ordered) | DS3231 | I2C0 with the display, no driver yet | 0x68 |
-| Keys | on the display module: K1 up, K2 down, K3 #, K4 * | GPIO 4, 5, 2, 1, pressed = ground | |
-| Battery | LiPo 603040, 600 mAh, on pads B+/B- | the board's own 100k/100k divider from VBUS on GPIO 3: about 5 V on USB, cell voltage minus about 0.15 V (BAT60 diode) on battery | |
-| Vibration (ordered) | motor module with a transistor | IN on GPIO 44, VCC on 5V, held low in deep sleep | |
+| Плата | ESP32-S3 SuperMini (TP4054, 100 мА; на плате защиты аккумулятора нет, у самой банки своя плата защиты, со слов владельца 08.12.2026) | USB-C, нативный USB (VID 303A) | |
+| Дисплей | SSD1306 128×64 | I2C0: SCL 11, SDA 10, 400 кГц | 0x3C |
+| Климат | SHT45 | I2C1: SCL 12, SDA 13, 100 кГц (с 14.12.2026: пады 6-9 под планкой корпуса) | 0x44 |
+| Компас | QMC5883L (плата GY-273) | I2C1, цепочкой от SHT45; DRDY не подключён | 0x0D |
+| Часы (едут) | DS3231 | I2C0 вместе с экраном, провода от его штырьков на крышке; драйвера пока нет | 0x68 |
+| Кнопки | модуль дисплея: K1 ↑, K2 ↓, K3 #, K4 * | GPIO 4, 5, 2, 1, нажатие = земля | |
+| Батарея | LiPo 603040, 600 мА·ч, на падах B+/B− | делитель 100k/100k самой платы с VBUS на GPIO 3 (ADC1): на USB видно ~5 В, на банке B+ минус ~0.15 В на диоде BAT60 | |
+| Вибро (едет) | модуль с транзистором (Ozon 3133590289) | IN на GPIO 44 (пад RX), VCC на 5V; в глубоком сне держать низким | |
 
-The PC tools find the gadget by Espressif's USB VID 0x303A. USB-UART bridges (CH340, CP210x, FTDI) belong to other boards and are never opened, not even with an explicit `--port`.
+COM-порты: гаджет определяется по Espressif VID 0x303A. USB-UART мосты (CH340, CP210x, FTDI) принадлежат другим платам и инструментами не открываются никогда, даже по явному `--port`.
 
-## VERIFY: stage 1 checks
+## VERIFY: что проверяем на этапе 1
 
-| # | Question | Script | What the firmware does now | If it is different |
+| # | Вопрос | Скрипт | Что прошивка делает сейчас | Если не так |
 |---|---|---|---|---|
-| 1 | Chip, memory, MicroPython version | s1 | expects 4 MB flash, 2 MB PSRAM | adjust memory expectations |
-| 2 | Both I2C buses, which chips are really there | s2 | SHT45 0x44, QMC 0x0D, OLED 0x3C | addresses in `board.py` |
-| 3 | OLED at 400 kHz and 1 MHz, frames per second in animations | s2 | 400 kHz, sends only changed columns. A full frame takes about 23 ms (calculated: 1024 bytes x 9 bits), so 30-40 fps; animations run on time, there are just fewer frames | raise `I2C_DISPLAY` to 1 MHz (outside the SSD1306 datasheet, check for noise) |
-| 4 | Picture is not upside down | s2 | `OLED_FLIP = False` | `True` |
-| 5 | Which key is on which GPIO, order of # and * | s3 | K3 = #, K4 = * | change `KEYS` |
-| 6 | Pull-ups on the key module | s3 | internal pull-ups, held in deep sleep | external 100k to 3V3 if keys do not wake it |
-| 7 | SHT45 and compass give live data | s4 | | |
-| 8 | Compass axes relative to the case | s4, turn through the four directions | `MOUNT = (0, 1, 1, 1)` | change axes or signs |
-| 9 | Battery ADC against a multimeter | s2/s4 | GPIO 3, divider x2 plus 150 mV, 8 samples; about 5 V on USB means charging | adjust `BAT_DIODE_MV` |
-| 10 | Light sleep, wake by any key | s5 | ext1 on all keys, pins return to digital mode after sleep | `Pin.irq(wake=SLEEP)` (one key only) |
-| 11 | Deep sleep, wake by any key | s6 + s6_main | ext1 ANY_LOW with held pull-ups | external pull-ups, or wake by `#` only |
-| 12 | Time from a key press to the first frame after deep sleep | s6_main | | over about 1.5 s: use .mpy or a custom build |
-| 13 | USB during sleep | s5 | no sleep in developer mode or on USB power | |
-| 14 | `ticks_ms` keeps counting in light sleep | s5 | assumed yes (ESP-IDF compensates) | correct from the RTC after sleep |
-| 15 | Watchdog and light sleep | | WDT off (`USE_WDT = False`) | turn on if it does not reset during sleep |
-| 16 | RTC drift per day | long run | learns from time syncs (ppm) | |
-| 17 | Current in every mode | multimeter in series with the cell | | table below |
+| 1 | Чип, память, версия MicroPython | s1 | ждёт 4 МБ flash, 2 МБ PSRAM | поправить ожидания по памяти |
+| 2 | Обе шины I2C, какие чипы реально стоят | s2 | SHT45 0x44, QMC 0x0D, OLED 0x3C | адреса в `board.py` |
+| 3 | Скорость OLED на 400 кГц и 1 МГц; сколько кадров/с дают анимации | s2 | 400 кГц, шлёт только изменившиеся колонки. Анимации просят кадр раз в 16 мс, но полный кадр по I2C 400 кГц идёт ~23 мс (расчёт: 1024 байта × 9 бит), так что ждём 30–40 к/с; анимации по времени, просто кадров меньше | поднять `I2C_DISPLAY` до 1 МГц (вне паспорта SSD1306, проверить на помехи) |
+| 4 | Картинка не вверх ногами | s2 | `OLED_FLIP = False` | `True` |
+| 5 | Какая кнопка на каком GPIO, порядок # и * | s3 | K3 = #, K4 = * | поменять в `KEYS` |
+| 6 | Есть ли подтяжки на модуле кнопок | s3 | внутренние подтяжки + hold в глубоком сне | если в глубоком сне кнопки не будят, нужны внешние 100k на 3V3 |
+| 7 | SHT45 и компас дают живые данные | s4 | | |
+| 8 | Оси компаса относительно корпуса | s4, вращать по сторонам света | `MOUNT = (0, 1, 1, 1)` | поменять оси/знаки |
+| 9 | АЦП батареи против мультиметра | s2/s4 + мультиметр | GPIO 3, делитель платы ×2 плюс 150 мВ на BAT60, 8 замеров; на USB ~5 В, то есть «на зарядке» | поправить `BAT_DIODE_MV` |
+| 10 | Light sleep, пробуждение любой кнопкой | s5 | ext1 по всем кнопкам, после сна пины возвращаются в цифровой режим | если ext1 не будит из light sleep, `Pin.irq(wake=SLEEP)` (только одна кнопка) |
+| 11 | Deep sleep, пробуждение любой кнопкой | s6 + s6_main | ext1 ANY_LOW с hold подтяжек | внешние подтяжки или пробуждение только по `#` |
+| 12 | Время от нажатия до первого кадра после deep sleep | s6_main | | если больше ~1,5 с: .mpy или своя сборка |
+| 13 | USB во сне | s5 | в режиме разработчика и на зарядке не спит | |
+| 14 | `ticks_ms` идёт сквозь light sleep | s5 | рассчитываем, что да (ESP-IDF компенсирует) | иначе пересчёт по RTC после сна |
+| 15 | Сторожевой таймер и light sleep | | WDT выключен (`USE_WDT = False`) | включить, если не сбрасывает во сне |
+| 16 | Уход часов RTC за сутки | долгий прогон | прошивка учится по синхронизациям (ppm) | |
+| 17 | Ток в каждом режиме | мультиметр в разрыв батареи | | см. таблицу ниже |
 
-Order:
-1. Flash MicroPython from `.firmware/` (BOOT+RESET, esptool).
+Порядок прогона:
+1. Прошить MicroPython из `.firmware/` (BOOT+RESET, esptool).
 2. `mpremote cp tools/spike/spk.py :spk.py`.
-3. `mpremote run tools/spike/s1_info.py` ... `s5_lightsleep.py`, one by one.
-4. For s6: `mpremote cp tools/spike/s6_main.py :main.py`, then `mpremote run tools/spike/s6_deepsleep.py`.
+3. По очереди `mpremote run tools/spike/s1_info.py` … `s5_lightsleep.py`.
+4. Для s6 сначала `mpremote cp tools/spike/s6_main.py :main.py`, потом `mpremote run tools/spike/s6_deepsleep.py`.
 
-s5 and s6 also write to `/spike.log`, because USB drops during sleep: `mpremote cat :spike.log`.
+s5 и s6 пишут ещё и в `/spike.log`: USB во сне отваливается, лог читается после (`mpremote cat :spike.log`).
 
-## Current (to be measured)
+## Замеры тока (заполнить)
 
-Measure in series with the cell; readings over USB are wrong.
+Мерить мультиметром в разрыв батареи, от USB замер врёт. Мультиметр у владельца есть (08.12.2026).
 
-| Mode | Expected | Measured |
+| Режим | Ожидание | Факт |
 |---|---|---|
-| Screen on, clock | 10-20 mA | |
-| Screen on, compass | +1-2 mA for the magnetometer | |
-| Screen off, light sleep | 0.3-2 mA | |
-| Deep sleep | 10-150 uA (board, 21 uA divider, OLED asleep) | |
+| Экран включён, часы | 10–20 мА | |
+| Экран включён, компас | +1–2 мА на магнитометр | |
+| Экран погашен, light sleep | 0,3–2 мА | |
+| Deep sleep | 10–150 мкА (плата + делитель 21 мкА + OLED в сне) | |
 
-Goals: 10 h or more with the screen on, 2 weeks or more in standby, months when off.
+Цели из плана: экран ≥ 10 ч, ожидание ≥ 2 недели, выключен месяцами.
 
-## What the firmware already guards against
+## Что уже защищено в прошивке
 
-- Battery: cut-off at 3.40 V after three readings in a row, then sleep that keys do not interrupt. The cell's own protection is the second line. A reading below 2.5 V means "no battery" (USB power) and does not trigger the cut-off.
-- A stuck key does not wake the gadget in a loop: a held key is left out of the wake sources.
-- Display lost: the firmware keeps running and tries to start it again every 5 s.
-- Magnetometer or SHT45 lost: "No sensor" or dashes, the rest works.
-- A crash writes a trace to `/crash.txt` and restarts; after 3 crashes in a row it shows the error and sleeps until a key press.
-- Safe mode: hold up and down during reset, the app does not start and the REPL is free.
-- `ticks_ms` overflow (every 12.4 days) is covered by a test on the virtual board.
+- Аккумулятор: на плате защиты нет, у банки своя плата защиты. Первый рубеж прошивка: отсечка 3,40 В по трём замерам подряд, дальше сон без пробуждения кнопками. Плата банки страхует от глубокого разряда, если прошивка не успела (порог у неё ниже, точное значение не знаем). Показание ниже 2,5 В считается «батареи нет» (питание от USB) и отсечку не вызывает.
+- Залипшая кнопка (в кармане) не будит гаджет в цикле: зажатая кнопка временно исключается из источников пробуждения.
+- Дисплей отвалился: прошивка работает дальше и раз в 5 с пробует его заново инициализировать.
+- Магнитометр или SHT45 отвалились: экран показывает «Нет датчика» / прочерки, остальное работает.
+- Падение программы: трассировка в `/crash.txt`, перезапуск; после 3 падений подряд экран с ошибкой и сон до нажатия.
+- Безопасный режим: держать ↑ и ↓ при сбросе, приложение не стартует, REPL свободен.
+- Переполнение `ticks_ms` (каждые 12,4 дня) проверено тестом на виртуальной плате.
 
-## Platform decision
+## Решение по платформе
 
-MicroPython stays if checks 5, 10 and 11 pass and 12 is within about 1.5 s (or .mpy fixes it). Otherwise the firmware moves to C++; the design, the logic tests and the tools stay.
+Остаёмся на MicroPython, если пункты 5, 10, 11 работают, а 12 укладывается в ~1,5 с (или лечится .mpy). Иначе переходим на C++, дизайн, тесты логики и инструменты остаются.

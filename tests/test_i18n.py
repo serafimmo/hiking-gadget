@@ -11,12 +11,6 @@ from ui import theme as T
 from ui.lang import en, ru
 
 
-@pytest.fixture(autouse=True)
-def back_to_english():
-    yield
-    i18n.use("en")
-
-
 def flat(v):
     if isinstance(v, str):
         return [v]
@@ -46,11 +40,18 @@ def test_switching_and_fallback(monkeypatch):
     assert i18n.tr("timer") == "ТАЙМЕР" and T.fixed1(-52) == "-5,2" and T.volts(3921) == "3,92 В"
     assert i18n.zone_label(zones.find("ekb")) == "МСК+2" and i18n.zone_label(zones.find("msk")) == "МСК"
     assert i18n.zone_label(zones.find("ber")) == "UTC+1" and i18n.city(zones.find("kzn")) == "Казань"
-    monkeypatch.delitem(ru.T, "timer")
-    assert i18n.tr("timer") == "TIMER"
-    i18n.use("xx")
-    assert i18n.code() == "en" and T.fixed1(234) == "23.4"
+    i18n.use("en")
+    assert i18n.code() == "en" and T.fixed1(234) == "23.4" and i18n.tr("timer") == "TIMER"
+    monkeypatch.delitem(en.T, "timer")
+    assert i18n.tr("timer") == "ТАЙМЕР"
     assert i18n.city(zones.find("kzn")) == "Kazan" and i18n.zone_label(zones.find("kzn")) == "UTC+3"
+
+
+def test_a_new_gadget_speaks_russian(tmp_path):
+    a = appmod.App(render.FakeHal(), str(tmp_path) + "/")
+    assert a.settings.get("lang") == "ru" and i18n.code() == "ru" and i18n.NAMES[0][0] == "ru"
+    i18n.use("xx")
+    assert i18n.code() == "ru"
 
 
 def test_language_setting_applies_at_once_and_after_a_restart(tmp_path):

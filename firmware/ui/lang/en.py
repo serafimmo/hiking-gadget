@@ -1,4 +1,4 @@
-# English texts (the reference table: every key must exist here).
+# English texts, an option in the settings. Same keys as ru.py (checked by tests/test_i18n.py).
 # Screen titles are capitals, everything else is sentence case. Keep each area in its own block.
 T = {
     # --- common ---
