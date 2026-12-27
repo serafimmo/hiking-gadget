@@ -22,7 +22,7 @@ from core import power as P  # noqa: E402
 
 # --- port choice ---------------------------------------------------------------------------
 def ports(monkeypatch, *specs):
-    from serial.tools import list_ports
+    list_ports = pytest.importorskip("serial.tools.list_ports")
     fake = [types.SimpleNamespace(device=d, vid=v) for d, v in specs]
     monkeypatch.setattr(list_ports, "comports", lambda: fake)
 

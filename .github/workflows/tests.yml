@@ -16,7 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest pillow qrcode opencv-python-headless
+      - run: sudo apt-get install -y --no-install-recommends libzbar0
+      - run: pip install pytest pillow pyserial qrcode opencv-python-headless pyzbar
       - run: python -X utf8 tools/run_tests.py -j 4
       - run: python -X utf8 -I sim/render.py sheets
       - uses: actions/upload-artifact@v4

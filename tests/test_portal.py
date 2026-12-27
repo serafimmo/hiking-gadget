@@ -1,6 +1,7 @@
 """Phone setup: a real HTTP client and real DNS queries against the poll()-driven portal on
 127.0.0.1 (random ports), the card's life cycle in the app, and the form rules."""
 import json
+import os
 import re
 import socket
 import struct
@@ -285,7 +286,8 @@ def test_silent_and_slow_clients_do_not_block_the_page_or_the_loop(a):
 
 def test_client_that_vanishes(a):
     c = Client(a).send(b"GET / HTTP/1.1\r\nHost: %s\r\n\r\n" % a.portal.host.encode())
-    c.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 0))
+    linger = struct.pack("hh" if os.name == "nt" else "ii", 1, 0)       # closing sends a reset
+    c.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
     c.sock.close()                                    # reset instead of a goodbye
     run(a, 2000)
     assert a.portal.conns == [] and request(a).status == 200
