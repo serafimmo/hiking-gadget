@@ -16,14 +16,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import render  # noqa: E402  (puts firmware/ on the path)
+import states_climate  # noqa: E402
 from PIL import Image  # noqa: E402
 from png import BEZEL, LIT, OFF, PAPER, frame_image, sheet  # noqa: E402
 
 import app as appmod  # noqa: E402
 from core import buttons as B  # noqa: E402
+from core import timeutil  # noqa: E402
 
 STEP = 40           # ms between GIF frames: about what the panel shows over I2C
 SCALE = 4
+# A summer evening in the woods, 18:42 in Moscow: the sun is still up, the moon is half full
+EVENING = (timeutil.days_from_civil(2026, 8, 19) * 86400 + 15 * 3600 + 41 * 60 + 52) * 1000
 
 
 class Film:
@@ -68,24 +72,33 @@ class Film:
 
 
 def fresh():
-    a = render.make_app(tempfile.mkdtemp())
+    a = render.make_app(tempfile.mkdtemp(), wall=EVENING)
+    a._mbase += states_climate.DAY
+    states_climate.fill(a, day)
+    a.hal.climate.t_mc, a.hal.climate.rh_m = [v * 100 for v in day(0)]
     render.with_cal(a, a.mono())
     a.settings.set("dev", True)             # stays awake, as on USB power
+    a.power.activity(a.mono())              # the mono jump above looked like weeks of idling
     a.hal.advance(50)
     return a
+
+
+def day(hours_ago):
+    return states_climate.weather(hours_ago, 18.7, mean=172, swing=58)
 
 
 def tour(path):
     a = fresh()
     f = Film(a)
-    f.run(1200)
-    f.press(B.OK, 1300)                     # clock: next view
-    f.press(B.BACK, 700)
+    f.run(1300)
+    f.press(B.OK, 900)                      # clock: details, then the last 24 hours
+    f.press(B.OK, 1700)
+    f.press(B.BACK, 500)
     f.press(B.DOWN, 900)                    # stopwatch
     f.press(B.OK, 1700)
-    f.press(B.BACK, 1500)                   # two laps
-    f.press(B.BACK, 1300)
-    f.press(B.OK, 700)
+    f.press(B.BACK, 1300)                   # two laps
+    f.press(B.BACK, 1000)
+    f.press(B.OK, 500)
     f.press(B.DOWN, 900)                    # timer
     f.press(B.BACK, 450)
     f.press(B.BACK, 450)
