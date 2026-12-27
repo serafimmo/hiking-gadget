@@ -10,6 +10,16 @@ build/
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Downloaded vendor firmware (re-downloadable, kept out of history)
+.firmware/
+
+# Downloaded BDF fonts (python tools/fonts/fetch_fonts.py gets them back, sha256-checked)
+tools/fonts/bdf/
 
 # Reference screenshots kept local (not part of the source)
 /image*.png
+
+# Temporary git worktrees of parallel agents
+.claude/worktrees/

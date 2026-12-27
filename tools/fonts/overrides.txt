@@ -1,0 +1,189 @@
+; Hand-drawn punctuation, applied by tools/fontconv.py --override (format: see its docstring).
+; Rule: a dot is as heavy as the font's stroke. Thin fonts (f5x7, f6x10): 1 px; the bold
+; f6x13b: a 2x2 square. 2x2 dots in the thin fonts read as blots next to 1 px digits.
+;   dot   = on the baseline
+;   comma = the dot plus a tail straight below it (no extra column: "3,92" not "3 ,92")
+;   colon = thin fonts: one row inside the cap top and one row above the baseline, so the pair
+;           is centred on the digits; bold: 2x2 dots at the baseline and in the upper caps
+; Baselines (last cap row): f5x7 row 5, f6x10 row 7, f6x13b row 10.
+
+[f5x7]
+glyph . @5
+#
+
+glyph , @5
+#
+#
+
+glyph : @1
+#
+.
+.
+#
+
+glyph ; @1
+#
+.
+.
+.
+#
+#
+
+glyph · @3
+#
+
+; digits: the stock ones were 3-4 px and uneven (a narrow "0"); these all fill the same 4x6
+; cell with one shape language, so lap times, dates and values read as numbers (2026-12-13)
+glyph 0 @0
+.##.
+#..#
+#..#
+#..#
+#..#
+.##.
+
+glyph 1 @0
+.#..
+##..
+.#..
+.#..
+.#..
+###.
+
+glyph 2 @0
+.##.
+#..#
+..#.
+.#..
+#...
+####
+
+glyph 3 @0
+###.
+...#
+.##.
+...#
+...#
+###.
+
+glyph 4 @0
+..#.
+.##.
+#.#.
+####
+..#.
+..#.
+
+glyph 5 @0
+####
+#...
+###.
+...#
+...#
+###.
+
+glyph 6 @0
+.##.
+#...
+###.
+#..#
+#..#
+.##.
+
+glyph 7 @0
+####
+...#
+..#.
+.#..
+.#..
+.#..
+
+glyph 8 @0
+.##.
+#..#
+.##.
+#..#
+#..#
+.##.
+
+glyph 9 @0
+.##.
+#..#
+#..#
+.###
+...#
+.##.
+
+; the stock arrows are a 4x3 cross, unreadable as a turn direction on the compass
+glyph → @1
+..#..
+...#.
+#####
+...#.
+..#..
+
+glyph ← @1
+..#..
+.#...
+#####
+.#...
+..#..
+
+[f6x10]
+glyph . @7
+#
+
+glyph , @7
+#
+#
+
+glyph : @2
+#
+.
+.
+.
+#
+
+glyph ; @2
+#
+.
+.
+.
+.
+#
+#
+
+glyph … @7
+#.#.#
+
+glyph · @4
+#
+
+[f6x13b]
+glyph . @9
+##
+##
+
+glyph , @9
+##
+##
+#.
+
+glyph : @4
+##
+##
+..
+..
+..
+##
+##
+
+glyph ; @4
+##
+##
+..
+..
+..
+##
+##
+#.

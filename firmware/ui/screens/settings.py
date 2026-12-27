@@ -1,0 +1,357 @@
+# Settings: a carousel page that turns into a list on '#'. In the list UP/DOWN move,
+# '#' edits (or runs an action), '*' goes back. While editing UP/DOWN change the value,
+# '#' keeps it, '*' restores the old one. Changes preview live and are saved on exit.
+#
+# Motion (ui/motion.py), drawing only: values change at once, keys are never held back.
+# - '#' on the cover: the selection pill grows in from the left; '*' draws it back.
+# - UP/DOWN in the list: the pill glides to the next row; at the edge the rows glide by one
+#   under a resting pill and the scrollbar thumb follows. Autorepeat retargets from where
+#   things are, so fast repeats never pile up lag. A wrap-around jumps the list.
+# - Editing: a new value rolls in like a drum, in the direction of the key (UP = up the
+#   scale: the old value leaves downwards); brightness cells fill or drain instead.
+#   '*' rolls the restored value back in.
+# The pill is a lens: a small buffer with the pill and the inverted text, blitted over the
+# rows, so whatever passes under it (rows, a rolling value) is clipped to its edges.
+import framebuf
+
+from core import zones
+from core.buttons import BACK, DOWN, EV_DOWN, EV_PRESS, EV_REPEAT, OK, UP
+from core.settings import SPEC
+from ui import gfx, icons
+from ui import motion as M
+from ui import theme as T
+from ui import widgets as Wg
+from ui.font import CENTER, RIGHT
+from ui.screens.base import Screen
+
+# label, settings key or action id, kind ("set" | "num" | "act"), numeric step
+ITEMS = (
+    ("Часовой пояс", "tz", "set", 0),
+    ("Экран гаснет", "screen_s", "set", 0),
+    ("Яркость", "bright", "set", 0),
+    ("Глубокий сон", "deep_min", "set", 0),
+    ("Подогрев", "heat_min", "set", 0),
+    ("Поправка t°", "t_off", "num", 1),
+    ("Склонение", "decl", "num", 5),
+    ("Калибровка", "calibrate", "act", 0),
+    ("Время по Wi-Fi", "ntp", "act", 0),
+    ("Вибро", "vibro", "set", 0),
+    ("Разработчик", "dev", "set", 0),
+    ("Об устройстве", "info", "act", 0),
+    ("Выключить", "off", "act", 0),
+)
+ROWS = 4
+ROW_H = 13
+TOP = 10            # rows 10..61: text caps y+3..y+9, 3 blank rows above and below
+END = TOP + ROWS * ROW_H    # first row below the list (62)
+PILL_W = 120        # selection bar x 0..119
+PAD = 4             # text inset inside the bar, both sides
+VAL_X = PILL_W - PAD
+LEV_W = 22          # brightness: four 4x5 cells 2 px apart; ink ends where text ink ends
+
+COVER, LIST, EDIT = 0, 1, 2
+
+
+def options(key):
+    if key == "tz":
+        return [z[0] for z in zones.ZONES]
+    for k, _, allowed in SPEC:
+        if k == key:
+            return list(allowed)
+    return []
+
+
+def fmt(key, v):
+    if key == "tz":
+        return zones.find(v)[2]
+    if key == "screen_s":
+        return "%d с" % v if v < 60 else "%d мин" % (v // 60)
+    if key == "bright":
+        return None                    # drawn as level bars
+    if key == "deep_min":
+        return "выкл" if not v else ("%d ч" % (v // 60) if v >= 60 else "%d мин" % v)
+    if key == "heat_min":
+        return "выкл" if not v else "%d мин" % v
+    if key in ("t_off", "decl"):
+        return T.signed1(v) + "°"
+    if key in ("vibro", "dev"):
+        return "вкл" if v else "выкл"
+    return ""
+
+
+def fmt_long(key, v):
+    """Value text while editing (room for the whole city name)."""
+    if key == "tz":
+        z = zones.find(v)
+        return "%s %s" % (z[1], z[2]) if z[1] != z[2] else z[1]
+    return fmt(key, v)
+
+
+def rank(key, v):
+    """Position of a value on its scale (what UP increases)."""
+    if key in ("t_off", "decl"):
+        return v
+    opts = options(key)
+    return opts.index(v) if v in opts else 0
+
+
+class SettingsScreen(Screen):
+    title = "НАСТРОЙКИ"
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.mode = COVER
+        self.sel = 0
+        self.first = 0
+        self.old = None
+        self._pbuf = bytearray(PILL_W * ((ROW_H + 7) >> 3))
+        self._pfb = framebuf.FrameBuffer(self._pbuf, PILL_W, ROW_H, framebuf.MONO_VLSB)
+        self._still()
+
+    def _still(self):
+        self._glide = None      # (t0, from y): the pill moving between rows, screen y
+        self._slide = None      # (t0, from px): the rows gliding by one, list offset in px
+        self._wipe = None       # (t0, from w, to w): the pill growing in / drawing back
+        self._roll = None       # (t0, dir, key, old value): a value rolling in the pill
+        self._lev = None        # (t0, old level): brightness cells filling / draining
+
+    @property
+    def captures_nav(self):
+        return self.mode != COVER
+
+    def enter(self, now):
+        self.mode = COVER
+        self.sel = self.first = 0
+        self._still()
+
+    def leave(self, now):
+        self._close()
+
+    def _close(self):
+        if self.mode == EDIT:
+            self._set(ITEMS[self.sel][1], self.old)
+        self.mode = COVER
+        self._still()
+        self.app.settings_changed(flush=True)
+
+    def screen_wake(self):
+        """Display came back after a timeout: start from the cover again."""
+        if self.mode != COVER:
+            self._close()
+
+    def _set(self, key, v):
+        self.app.settings.set(key, v)
+        self.app.settings_changed(flush=False)
+
+    # --- where things are drawn right now ----------------------------------------------
+    def _pill_y(self, now):
+        to = TOP + (self.sel - self.first) * ROW_H
+        g = self._glide
+        return to if g is None else M.tween(now, g[0], M.FAST, g[1], to)
+
+    def _offset(self, now):
+        to = self.first * ROW_H
+        s = self._slide
+        return to if s is None else M.tween(now, s[0], M.FAST, s[1], to)
+
+    def _pill_w(self, now):
+        wp = self._wipe
+        if wp is None:
+            return 0 if self.mode == COVER else PILL_W
+        t0, a, b = wp
+        if b:
+            return M.tween(now, t0, M.BASE, a, b)
+        return M.tween(now, t0, M.FAST, a, b, M.ease_in)
+
+    def interval(self, now):
+        for an, dur in ((self._glide, M.FAST), (self._slide, M.FAST), (self._roll, M.FAST),
+                        (self._lev, M.FAST)):
+            if an is not None and M.active(now, an[0], dur):
+                return M.FRAME_MS
+        wp = self._wipe
+        if wp is not None and M.active(now, wp[0], M.BASE if wp[2] else M.FAST):
+            return M.FRAME_MS
+        return 0
+
+    # --- keys ----------------------------------------------------------------------------
+    def on_key(self, kind, key, now):
+        if self.mode == COVER:
+            if kind == EV_PRESS and key == OK:
+                self._wipe = (now, self._pill_w(now), PILL_W)
+                self._glide = self._roll = self._lev = None
+                self.mode = LIST
+                return True
+            return False
+        item = ITEMS[self.sel]
+        nav = kind in (EV_DOWN, EV_REPEAT) and key in (UP, DOWN)
+        if self.mode == LIST:
+            if nav:
+                self._move(1 if key == DOWN else -1, now)
+                return True
+            if kind == EV_PRESS and key == OK:
+                if item[2] == "act":
+                    self.app.settings_action(item[1], now)
+                else:
+                    self.old = self.app.settings.get(item[1])
+                    self.mode = EDIT
+                    self._roll = self._lev = None
+                return True
+            if kind == EV_PRESS and key == BACK:
+                w = self._pill_w(now)
+                self._close()
+                self._wipe = (now, w, 0)
+                return True
+            return True                 # swallow everything else while the list is open
+        # EDIT
+        if nav:
+            self._step(item, 1 if key == UP else -1, now)
+            return True
+        if kind == EV_PRESS and key == OK:
+            self.mode = LIST
+            self._roll = self._lev = None
+            self.app.settings_changed(flush=True)
+            return True
+        if kind == EV_PRESS and key == BACK:
+            k = item[1]
+            v = self.app.settings.get(k)
+            self._set(k, self.old)
+            self.mode = LIST
+            self._lev = None
+            self._roll = None if v == self.old else \
+                (now, 1 if rank(k, self.old) > rank(k, v) else -1, k, v)
+            return True
+        return True
+
+    def _move(self, d, now):
+        y = self._pill_y(now)
+        px = self._offset(now)
+        first = self.first
+        self.sel = (self.sel + d) % len(ITEMS)
+        if self.sel < self.first:
+            self.first = self.sel
+        elif self.sel >= self.first + ROWS:
+            self.first = self.sel - ROWS + 1
+        self._glide = (now, y)
+        if abs(self.first - first) == 1:
+            self._slide = (now, px)
+        elif self.first != first:
+            self._slide = None          # wrapped around: the list jumps, the pill glides
+
+    def _step(self, item, d, now):
+        key = item[1]
+        v = self.app.settings.get(key)
+        if item[2] == "num":
+            lo, hi = [a for k, _, a in SPEC if k == key][0]
+            new = max(lo, min(hi, v + d * item[3]))
+        else:
+            opts = options(key)
+            i = opts.index(v) if v in opts else 0
+            new = opts[(i + d) % len(opts)]
+        if new == v:
+            return
+        self._set(key, new)
+        if key == "bright":
+            self._lev = (now, v)
+        else:
+            self._roll = (now, d, key, v)
+
+    def hints(self, now):
+        if self.mode == COVER:
+            return "enter", None
+        if self.mode == EDIT:
+            return "ok", "back"
+        return "enter", "back"          # '#' opens the editor or runs the action
+
+    # --- drawing ---------------------------------------------------------------------------
+    def draw(self, fb, now):
+        Wg.header(fb, self.title)
+        px = self._offset(now)
+        i = px // ROW_H
+        while i < len(ITEMS):
+            y = TOP + i * ROW_H - px
+            if y >= END:
+                break
+            self._row(fb, i, y, 1)
+            i += 1
+        if px % ROW_H:                  # rows part-way: clip the list to rows TOP..END-1
+            fb.fill_rect(0, 0, PILL_W, TOP, 0)
+            fb.fill_rect(0, END, PILL_W, T.H - END, 0)
+            Wg.header(fb, self.title)
+        self._lens(fb, now, px)
+        if self.mode == EDIT:
+            Wg.step_hints(fb)
+        elif self.mode == LIST:         # in px, so the thumb glides with the rows
+            Wg.scrollbar(fb, px, ROWS * ROW_H, len(ITEMS) * ROW_H)
+
+    def _lens(self, fb, now, px):
+        """The pill and everything inverted inside it, clipped to its edges."""
+        w = self._pill_w(now)
+        if w <= 0:
+            return
+        y = self._pill_y(now)
+        pf = self._pfb if w >= PILL_W else \
+            framebuf.FrameBuffer(self._pbuf, w, ROW_H, framebuf.MONO_VLSB, PILL_W)
+        pf.fill_rect(0, 0, PILL_W, ROW_H, 0)
+        Wg.pill(pf, 0, 0, w, ROW_H)
+        r = self._roll
+        if r is not None and M.active(now, r[0], M.FAST):
+            sh = M.tween(now, r[0], M.FAST, 0, ROW_H)
+            self._edit(pf, r[2], r[3], r[1] * sh, now, False)          # old value leaves
+            self._current(pf, r[1] * (sh - ROW_H), now)                 # new one arrives
+        elif self.mode == EDIT:
+            self._current(pf, 0, now)
+        else:
+            i = px // ROW_H
+            while i < len(ITEMS):
+                ry = TOP + i * ROW_H - px - y
+                if ry >= ROW_H:
+                    break
+                if ry > -ROW_H:
+                    self._row(pf, i, ry, 0)
+                i += 1
+        fb.blit(pf, 0, y)
+
+    def _current(self, fb, y, now):
+        key = ITEMS[self.sel][1]
+        if self.mode == EDIT:
+            self._edit(fb, key, self.app.settings.get(key), y, now, True)
+        else:
+            self._row(fb, self.sel, y, 0)
+
+    def _row(self, fb, i, y, ink):
+        label, key, kind, _ = ITEMS[i]
+        T.M.draw(fb, label, PAD, y + 2, ink)
+        if kind == "act":
+            w, h = icons.size("chev")
+            icons.draw(fb, "chev", VAL_X - w, y + 4, ink)
+        elif key == "bright":
+            self._levels(fb, self.app.settings.get(key), VAL_X - LEV_W, y + 4, ink)
+        else:
+            T.M.draw(fb, fmt(key, self.app.settings.get(key)), VAL_X, y + 2, ink, RIGHT)
+
+    def _edit(self, fb, key, v, y, now, live):
+        if key == "bright":
+            lev = self._lev if live else None
+            if lev is not None and not M.active(now, lev[0], M.FAST):
+                lev = None
+            self._levels(fb, v, (PILL_W - LEV_W) // 2, y + 4, 0, lev, now)
+        else:
+            T.M.draw(fb, fmt_long(key, v), T.CX, y + 2, 0, CENTER)
+
+    def _levels(self, fb, v, x0, y, ink, lev=None, now=0):
+        """Four cells, lit up to level v. While `lev` (t0, old level) runs, the cells that
+        change fill up from the bottom or drain down to it."""
+        e = M.ease_out(M.progress(now, lev[0], M.FAST)) if lev else 1000
+        for i in range(4):
+            x = x0 + i * 6
+            on = i <= v
+            if lev is not None and (i <= lev[1]) != on:
+                h = 5 * e // 1000
+                h = h if on else 5 - h
+                gfx.rect(fb, x, y, 4, 5, ink)
+                if h:
+                    fb.fill_rect(x, y + 5 - h, 4, h, ink)
+            elif on:
+                fb.fill_rect(x, y, 4, 5, ink)
+            else:
+                gfx.rect(fb, x, y, 4, 5, ink)
