@@ -74,3 +74,16 @@ def test_place_is_the_city_or_the_exact_spot(tmp_path):
     a.settings.set("geo", [99999, 0])                  # nonsense from a bridge command
     assert a.place() == (5579, 4912)
     assert all(-9000 <= z[5] <= 9000 and -18000 <= z[6] <= 18000 for z in zones.ZONES)
+
+
+def test_every_state_has_a_russian_caption(tmp_path):
+    """The Russian contact sheets are labelled in Russian, and no caption is left over."""
+    import captions
+    names = []
+    for i, make in enumerate((render.all_states, render.edge_states, render.extra_states,
+                              render.compass_turns)):
+        (tmp_path / str(i)).mkdir()
+        names += [n for n, _ in make(str(tmp_path / str(i)))]
+    assert [n for n in names if n not in captions.RU] == []
+    titles = [k for k in captions.RU if k not in names]
+    assert len(titles) == 4, titles             # the titles of the four sheets

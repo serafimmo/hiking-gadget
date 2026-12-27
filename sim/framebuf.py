@@ -6,6 +6,10 @@ those are implemented, bit-for-bit like extmod/modframebuf.c (v1.29):
   * MONO_HLSB: byte = (x + y * stride) >> 3, bit = 7 - (x & 7), stride rounded up to 8
   * blit(): the palette is applied BEFORE the key comparison.
 Any other method raises, so an accidental dependency on it is caught on the PC.
+
+fill_rect() and blit() work on whole rows of bytes (one big integer per page): pixel by pixel
+they took nearly all the time of the tests. blit_slow() is the plain version, used for the
+other cases and as the reference in tests/test_gfx_fonts.py.
 """
 
 MONO_VLSB = 0
@@ -67,9 +71,41 @@ class FrameBuffer:
         yend = min(self.height, y + h)
         x = max(x, 0)
         y = max(y, 0)
+        if self.format == MONO_VLSB:
+            for page, keep in self._pages(xend - x, y, yend):
+                self._put(page, x, xend - x, keep if c & 1 else 0, 0 if c & 1 else keep)
+            return
         for yy in range(y, yend):
             for xx in range(x, xend):
                 self._set(xx, yy, c)
+
+    # --- rows of bytes (MONO_VLSB only) -------------------------------------------------
+    @staticmethod
+    def _pages(n, y, yend):
+        """(page, mask of its rows inside y..yend, repeated for n columns)."""
+        ones = int.from_bytes(b"\x01" * n, "little")
+        for page in range(y >> 3, ((yend - 1) >> 3) + 1):
+            top = page * 8
+            yield page, ones * ((1 << min(yend - top, 8)) - (1 << max(y - top, 0)))
+
+    def _put(self, page, x, n, on, off):
+        i = page * self.stride + x
+        d = int.from_bytes(self.buf[i:i + n], "little")
+        self.buf[i:i + n] = ((d | on) & ~off).to_bytes(n, "little")
+
+    def _bits(self, y, x, n):
+        """Rows y..y+7 of n columns as one integer; rows outside the buffer read as 0."""
+        page, k = y >> 3, y & 7
+        ones = int.from_bytes(b"\x01" * n, "little")
+        out = 0
+        last = (self.height - 1) >> 3
+        if 0 <= page <= last:
+            i = page * self.stride + x
+            out = int.from_bytes(self.buf[i:i + n], "little") >> k & ones * (0xFF >> k)
+        if k and 0 <= page + 1 <= last:
+            i = (page + 1) * self.stride + x
+            out |= int.from_bytes(self.buf[i:i + n], "little") << (8 - k) & ones * (0xFF << (8 - k) & 0xFF)
+        return out
 
     def pixel(self, x, y, c=None):
         if 0 <= x < self.width and 0 <= y < self.height:
@@ -85,6 +121,27 @@ class FrameBuffer:
         self.fill_rect(x, y, 1, h, c)
 
     def blit(self, fbuf, x, y, key=-1, palette=None):
+        if self.format != MONO_VLSB or fbuf.format != MONO_VLSB or self.buf.obj is fbuf.buf.obj:
+            self.blit_slow(fbuf, x, y, key, palette)
+            return
+        if x >= self.width or y >= self.height or -x >= fbuf.width or -y >= fbuf.height:
+            return
+        x0 = max(0, x)
+        n = min(self.width, x + fbuf.width) - x0
+        key &= 0xFFFFFFFF
+        ink = [c if palette is None else palette._get(c, 0) for c in (0, 1)]
+        for page, mask in self._pages(n, max(0, y), min(self.height, y + fbuf.height)):
+            lit = fbuf._bits(page * 8 - y, max(0, -x), n) & mask
+            on = off = 0
+            for col, px in zip(ink, (lit ^ mask, lit)):
+                if col != key:
+                    if col:
+                        on |= px
+                    else:
+                        off |= px
+            self._put(page, x0, n, on, off)
+
+    def blit_slow(self, fbuf, x, y, key=-1, palette=None):
         if x >= self.width or y >= self.height or -x >= fbuf.width or -y >= fbuf.height:
             return
         x0, y0 = max(0, x), max(0, y)

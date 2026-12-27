@@ -81,9 +81,4 @@ def states(tmp):
     a = climate_app(tmp, "torch")
     out.append(("Light", render.frame(a, 0, overlay=Torch)))
 
-    def sos(a, now):
-        t = Torch(a, now)
-        t.sos = now - 300               # between the first two dots
-        return t
-    out.append(("Light: SOS, dark phase", render.frame(a, 0, overlay=sos)))
     return out

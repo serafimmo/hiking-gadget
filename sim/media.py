@@ -136,11 +136,14 @@ def compass(path):
     return f.save(path)
 
 
-HERO = ("Clock", "Clock: details (#)", "Stopwatch: running, laps", "Timer: running",
-        "Compass: bearing locked", "Settings: list")
+HERO = ("Clock", "Temperature: 24 hours", "Stopwatch: running, laps",
+        "Timer: running", "Compass: bearing locked", "Sun: evening",
+        "Sun: moon, waning gibbous", "Phone setup: 1, join the network", "Settings: time and place")
 CAPTIONS = {
-    "ru": ("Часы", "Подробно", "Секундомер", "Таймер", "Компас", "Настройки"),
-    "en": ("Clock", "Details", "Stopwatch", "Timer", "Compass", "Settings"),
+    "ru": ("Часы", "Температура за сутки", "Секундомер", "Таймер", "Компас", "Солнце", "Луна",
+           "Настройка с телефона", "Настройки"),
+    "en": ("Clock", "Temperature, 24 hours", "Stopwatch", "Timer", "Compass", "Sun", "Moon",
+           "Phone setup", "Settings"),
 }
 
 

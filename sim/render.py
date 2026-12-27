@@ -16,6 +16,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "firmware")]
 sys.modules.setdefault("render", sys.modules[__name__])     # states_*.py import this very module
 
 from fakehal import FakeHal  # noqa: E402
+from captions import caption  # noqa: E402
 from png import sheet  # noqa: E402
 
 import app as appmod  # noqa: E402
@@ -418,17 +419,18 @@ def main():
     global LANG
     if "--lang" in sys.argv:
         LANG = sys.argv[sys.argv.index("--lang") + 1]
-    print(sheet(compass_turns(tempfile.mkdtemp()), os.path.join(out_dir, "compass.png"), cols=4,
-                scale=3, title="Compass: the card turns, the bearing is read under the mark"))
     states = all_states(tempfile.mkdtemp())
-    print(sheet(states, os.path.join(out_dir, "screens.png"), cols=4, scale=3,
-                title="Hiking Gadget: every screen (simulator)"))
-    print(sheet(edge_states(tempfile.mkdtemp()), os.path.join(out_dir, "edges.png"), cols=4,
-                scale=3, title="Edge cases: long texts, missing sensors, battery, bearing"))
-    extra = extra_states(tempfile.mkdtemp())
-    if extra:
-        print(sheet(extra, os.path.join(out_dir, "features.png"), cols=4, scale=3,
-                    title="Sun, climate history, laps, bearings, phone setup"))
+    for name, items, title in (
+            ("compass", compass_turns(tempfile.mkdtemp()),
+             "Compass: the card turns, the bearing is read under the mark"),
+            ("screens", states, "Hiking Gadget: every screen (simulator)"),
+            ("edges", edge_states(tempfile.mkdtemp()),
+             "Edge cases: long texts, missing sensors, battery, bearing"),
+            ("features", extra_states(tempfile.mkdtemp()),
+             "Sun, climate history, laps, bearings, phone setup")):
+        print(sheet([(caption(n, LANG), buf) for n, buf in items],
+                    os.path.join(out_dir, name + ".png"), cols=4, scale=3,
+                    title=caption(title, LANG)))
     if raw:
         rd = os.path.join(out_dir, "frames")
         os.makedirs(rd, exist_ok=True)

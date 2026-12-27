@@ -1,5 +1,6 @@
 """Drawing primitives, fonts and the framebuf shim (semantics must match MicroPython)."""
 import os
+import random
 import sys
 
 import framebuf
@@ -114,3 +115,31 @@ def test_render_all_states_smoke(tmp_path):
     states = render.all_states(str(tmp_path))
     assert len(states) > 20
     assert all(len(b) == 1024 and any(b) for _, b in states)
+
+
+def test_fast_blit_and_fill_match_the_plain_ones():
+    """sim/framebuf.py: whole rows of bytes against pixel by pixel, clipped on every side."""
+    rnd = random.Random(7)
+    pal = [None] + [framebuf.FrameBuffer(bytearray([v << 6]), 2, 1, framebuf.MONO_HLSB)
+                    for v in range(4)]
+
+    def noise(w, h, extra):
+        return bytearray(rnd.randrange(256) for _ in range((w + extra) * ((h + 7) >> 3)))
+    for _ in range(3000):
+        w, h, sw, sh = (rnd.randrange(1, 40) for _ in range(4))
+        e, se = rnd.randrange(4), rnd.randrange(4)
+        a, src = noise(w, h, e), noise(sw, sh, se)
+        b = bytearray(a)
+        fa, fb = (framebuf.FrameBuffer(m, w, h, framebuf.MONO_VLSB, w + e) for m in (a, b))
+        fs = framebuf.FrameBuffer(src, sw, sh, framebuf.MONO_VLSB, sw + se)
+        x, y, key = rnd.randrange(-45, 45), rnd.randrange(-45, 45), rnd.choice((-1, 0, 1))
+        p = rnd.choice(pal)
+        fa.blit(fs, x, y, key, p)
+        fb.blit_slow(fs, x, y, key, p)
+        assert a == b, (w, h, sw, sh, x, y, key)
+        rw, rh, c = rnd.randrange(-2, 45), rnd.randrange(-2, 45), rnd.randrange(2)
+        fa.fill_rect(x, y, rw, rh, c)
+        for yy in range(max(y, 0), min(h, y + rh)):
+            for xx in range(max(x, 0), min(w, x + rw)):
+                fb.pixel(xx, yy, c)
+        assert a == b, (w, h, x, y, rw, rh, c)
