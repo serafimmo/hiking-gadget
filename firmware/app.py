@@ -1,13 +1,11 @@
 # The application: owns services, screens and the main loop. Hardware is reached only
 # through `hal` (hal/device.py on the gadget, sim/fakehal.py on the PC), so this file
 # runs unchanged in pytest, the simulator and on the ESP32-S3.
-import json
-
 import framebuf
 
 from core import buttons as B
 from core import power as P
-from core import timeutil, zones
+from core import rtcstate, timeutil, zones
 from core.bridge import Bridge
 from core.settings import Settings
 from services.battery import Battery
@@ -16,17 +14,23 @@ from services.clock import Clock
 from services.compass import Compass
 from services.stopwatch import Stopwatch
 from services.timer import DONE, RUN, Timer
+from ui import i18n
 from ui import motion as M
 from ui import theme as T
 from ui import widgets
+from ui.backlight import Backlight
+from ui.i18n import tr
 from ui.screens import overlays as O
 from ui.screens.compass import CompassScreen
 from ui.screens.home import Home
 from ui.screens.settings import SettingsScreen
 from ui.screens.stopwatch import StopwatchScreen
+from ui.screens.sun import SunScreen
 from ui.screens.timer import TimerScreen
 
-VERSION = "2.0-dev"
+VERSION = "3.0"
+HOME, STOPWATCH, TIMER, COMPASS, SUN, SETTINGS = range(6)      # carousel order
+PAGES = 6
 TRANS_MS = M.BASE
 DOTS_MS = 1300
 BATTERY_MS = 20000
@@ -34,13 +38,6 @@ MAG_MS = 40
 CONTRAST = (6, 40, 120, 255)
 DIM_CONTRAST = 1
 REBASE_MS = 3600000
-
-
-def _cbrt(n):
-    r = 0
-    while (r + 1) * (r + 1) * (r + 1) <= n:
-        r += 1
-    return r
 
 
 class App:
@@ -55,6 +52,7 @@ class App:
         self._fb_new = framebuf.FrameBuffer(self._new, 128, 64, framebuf.MONO_VLSB)
         self.settings = Settings(root + "settings.json")
         self.settings.load()
+        i18n.use(self.settings.get("lang"))
         self.clock = Clock(hal, root + "clock.json")
         self.clock.boot()
         self.sw = Stopwatch()
@@ -77,11 +75,13 @@ class App:
         self._mbase = 0
         self.idx = 0
         self.off = False            # set by "power off": main.py then wakes only on '#' held
-        self._restore()
+        base = rtcstate.load(self, PAGES)
+        if base is not None:
+            self._mbase = base
         now = self.mono()
         self.power = P.Power(now)
         self.screens = [Home(self), StopwatchScreen(self), TimerScreen(self),
-                        CompassScreen(self), SettingsScreen(self)]
+                        CompassScreen(self), SunScreen(self), SettingsScreen(self)]
         self.overlay = None
         self.trans = None           # (t0, kind, start): page slide +1/-1 or O.SHEET_IN/OUT
         self._grab = False          # a closed overlay's last frame is still to become the sheet
@@ -89,8 +89,7 @@ class App:
         self.redraw = True
         self.next_frame = now
         self._lit = None
-        self._cv = -1               # contrast on the panel (-1: unknown, send the next value)
-        self._fd = None             # contrast ramp in progress
+        self.light = Backlight(hal)
         self._bat_next = now
         self._vib = False
         self.injected = 0           # key mask injected over the bridge
@@ -131,35 +130,16 @@ class App:
         on = period * 6 // 10
         return (on - p if p < on else period - p) + 1
 
-    # --- persistence (RTC memory survives deep sleep, not power loss) ------------------------
     def persist(self):
-        now = self.mono()
-        wall = self.hal.wall_ms()
-        dl = self.timer.deadline()
-        d = {"m": now, "w": wall, "sw": self.sw.dump(), "tm": self.timer.dump(),
-             "lk": self.lock10, "ix": self.idx, "off": self.off,
-             "wd": None if dl is None else wall + dl - now}   # main.py re-sleeps with this
-        try:
-            self.hal.rtc_save(json.dumps(d).encode())
-        except Exception:
-            pass
+        rtcstate.save(self)
 
-    def _restore(self):
-        try:
-            raw = self.hal.rtc_load()
-            d = json.loads(raw.decode() if raw else "{}")
-        except Exception:
-            return
-        if not isinstance(d, dict) or "m" not in d:
-            return
-        slept = max(0, self.hal.wall_ms() - int(d.get("w", 0)))
-        self._mbase = int(d["m"]) + slept
-        self.sw.load(d.get("sw", ()))
-        self.timer.load(d.get("tm", ()))
-        lk = d.get("lk")
-        self.lock10 = lk if isinstance(lk, int) else None
-        ix = d.get("ix", 0)
-        self.idx = ix if isinstance(ix, int) and 0 <= ix < 5 else 0
+    def place(self):
+        """(latitude, longitude) in 1/100 degree: the exact spot if set, else the city."""
+        g = self.settings.get("geo")
+        if g and len(g) == 2 and abs(g[0]) <= 9000 and abs(g[1]) <= 18000:
+            return g[0], g[1]
+        z = zones.find(self.settings.get("tz"))
+        return z[5], z[6]
 
     # --- main loop -------------------------------------------------------------------------
     def run(self):
@@ -181,7 +161,7 @@ class App:
         state = self.power.update(now, self.settings.get("screen_s"), scr.keep_on(now))
         self._apply_power(state, now)
         if state != P.OFF:
-            self._fade_step(now)
+            self.light.step(now)
             self._sensors(now)
             if self.battery.cutoff() and not isinstance(self.overlay, O.LowBattery):
                 self.open_overlay(O.LowBattery(self, now))
@@ -239,14 +219,14 @@ class App:
         ov = self.overlay
         if ov and ov.fullscreen:
             ov.draw(fb, now)                # may close itself (splash, message timed out)
-            ok, back = ov.hints(now)
+            scr = ov
         else:
             scr = self.screens[self.idx]
             scr.draw(fb, now)
-            ok, back = scr.hints(now)
             if dots and not scr.captures_nav:       # a list draws its scrollbar there
                 widgets.page_dots(fb, self.idx, len(self.screens))
-        widgets.hints(fb, ok, back)
+        ok, back = scr.hints(now)
+        widgets.hints(fb, ok, back, scr.holds(now))
 
     def render(self, now):
         if self._grab:
@@ -291,37 +271,20 @@ class App:
             self.compass_active(False, now)
             self.settings.flush()
             self.persist()
-            self._cv, self._fd = -1, None       # dark: the next wake ramps up from 0
+            self.light.dark()
         else:
             if self._lit == P.OFF or self._lit is None:
                 self.hal.display_on(True)
                 self.redraw = True
                 self.compass_active(True, now)
             # Ramp the contrast from where the panel is. Dimming happens on its own: slow and
-            # even. Wake, a key or a new brightness: quick; the alarm: at once. The light grows
-            # with the value, the eye sees about its cube root: stepping in cube roots looks even.
+            # even. Wake, a key or a new brightness: quick; the alarm: at once.
             if state == P.DIM:
-                b, dur, ease = DIM_CONTRAST, M.SLOW, M.ease_in_out
+                self.light.to(now, DIM_CONTRAST, M.SLOW, M.ease_in_out)
             else:
-                b, ease = CONTRAST[self.settings.get("bright")], M.ease_out
-                dur = 0 if isinstance(self.overlay, O.Alarm) else M.BASE
-            a = max(0, self._cv)
-            self._fd = (now, dur, ease, a, b, _cbrt(a << 12), _cbrt(b << 12))
+                self.light.to(now, CONTRAST[self.settings.get("bright")],
+                              0 if isinstance(self.overlay, O.Alarm) else M.BASE, M.ease_out)
         self._lit = state
-
-    def _fade_step(self, now):
-        """One I2C command when the value changes; it never waits for or delays a frame."""
-        if self._fd is None:
-            return
-        t0, dur, ease, a, b, ra, rb = self._fd
-        p = M.progress(now, t0, dur)
-        r = M.lerp(ra, rb, ease(p))
-        v = b if p >= 1000 else max(min(a, b), min(max(a, b), r * r * r >> 12))
-        if v != self._cv:
-            self._cv = v
-            self.hal.contrast(v)
-        if p >= 1000:
-            self._fd = None
 
     def _sleep(self, now, state):
         hal = self.hal
@@ -350,7 +313,7 @@ class App:
         if self._mag_on:                            # samples at MAG_MS even between frames
             wait = min(wait, max(0, self._mag_next - now))
         held = self.buttons.busy() or self.injected
-        busy = self.trans or self._fd               # a slide or a contrast ramp in progress
+        busy = self.trans or self.light.active()    # a slide or a contrast ramp in progress
         if held or busy:
             wait = min(wait, 10)
         light = not dev and not held and not busy
@@ -463,7 +426,7 @@ class App:
 
     def open_calibration(self, now):
         if not self.mag_ok:
-            self.open_overlay(O.Message(self, now, "КАЛИБРОВКА", ["Нет датчика"], 2500, "warn"))
+            self.open_overlay(O.Message(self, now, tr("calibration"), [tr("no_sensor")], 2500, "warn"))
             return
         self.open_overlay(O.Calibrate(self, now))
 
@@ -475,6 +438,7 @@ class App:
 
     def settings_changed(self, flush):
         self.compass.set_cal(self.settings.get("cal"))
+        i18n.use(self.settings.get("lang"))
         self._lit = None                 # re-apply contrast
         if flush:
             self.settings.flush()

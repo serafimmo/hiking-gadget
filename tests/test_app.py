@@ -42,7 +42,7 @@ def test_navigation_wraps_both_ways(tmp_path):
     run(a, 400)
     hal.press(B.UP)
     run(a, 400)
-    assert a.idx == 4
+    assert a.idx == appmod.SETTINGS
 
 
 def test_screen_turns_off_and_first_press_only_wakes(tmp_path):
@@ -149,7 +149,7 @@ def test_bridge_commands(tmp_path):
     run(a, 50)
     out = "".join(hal.out)
     assert a.clock.utc() // 10 == 180000000
-    assert "!pong 2.0-dev" in out and "!err unknown" in out
+    assert "!pong " + appmod.VERSION in out and "!err unknown" in out
     tel = [l for l in out.splitlines() if l.startswith("!tel ")][0]
     assert json.loads(tel[5:])["scr"] == 0
     shot = [l for l in out.splitlines() if l.startswith("!shot ")][0]
@@ -179,7 +179,7 @@ def test_settings_list_edit_and_cancel(tmp_path):
     assert a.settings.get("screen_s") == 30
     hal.press(B.BACK)
     run(a, 300)
-    assert a.screens[4].mode == 0
+    assert a.screens[appmod.SETTINGS].mode == 0
     assert json.load(open(str(tmp_path / "settings.json")))["screen_s"] == 30
 
 
@@ -255,7 +255,7 @@ def test_bridge_wifi_takes_json(tmp_path):
 def test_missing_sensors_do_not_crash(tmp_path):
     a, hal = make(tmp_path, climate=False, mag=False)
     run(a, 50)
-    for _ in range(5):
+    for _ in range(appmod.PAGES):
         hal.press(B.DOWN)
         run(a, 400)
     assert a.idx == 0 and hal.frames > 5

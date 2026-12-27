@@ -70,12 +70,15 @@ def step_hints(fb):
         icons.draw(fb, name, 128 - w, cy - h // 2)
 
 
-def hints(fb, ok=None, back=None):
-    """Icons next to the '#' and '*' keys (right edge, lower half)."""
-    for name, y in ((ok, T.HINT_OK_Y), (back, T.HINT_BACK_Y)):
+def hints(fb, ok=None, back=None, holds=(False, False)):
+    """Icons next to the '#' and '*' keys (right edge, lower half). Three dots over an icon
+    mean "hold the key for more"."""
+    for name, y, more in ((ok, T.HINT_OK_Y, holds[0]), (back, T.HINT_BACK_Y, holds[1])):
         if name:
             w, h = icons.size(name)
             icons.draw(fb, name, 128 - w, y + (7 - h) // 2)
+        if more:
+            gfx.dots_h(fb, T.HOLD_X, y + T.HOLD_DY, 5, 2)
 
 
 def page_dots(fb, idx, n, y0=RAIL_TOP):

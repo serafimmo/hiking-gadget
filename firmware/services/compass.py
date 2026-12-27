@@ -105,8 +105,6 @@ class Compass:
         self.vel = 0.0
 
 
-CARDINALS = ("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
-
-
 def cardinal(heading10):
-    return CARDINALS[(heading10 + 225) // 450 % 8]
+    """Index of the side of the world: 0 = N, 1 = NE ... 7 = NW (names: tr("cardinals"))."""
+    return (heading10 + 225) // 450 % 8

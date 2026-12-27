@@ -27,6 +27,10 @@ class Screen:
         """(icon for '#', icon for '*') or None for no hint."""
         return None, None
 
+    def holds(self, now):
+        """(True if holding '#' does something more, same for '*'): three dots over the hint."""
+        return False, False
+
     def keep_on(self, now):
         """True to keep the display lit (alarm, calibration)."""
         return False

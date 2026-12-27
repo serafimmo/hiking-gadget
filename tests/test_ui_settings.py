@@ -3,10 +3,12 @@ hints follow the mode and the scrollbar gives way to the step marks while editin
 import framebuf
 import pytest
 
+import app as appmod
 import render
 from core import zones
 from core.settings import SPEC
 from png import get_pixel
+from ui import i18n
 from ui import theme as T
 from ui import widgets as Wg
 from ui.screens import settings as S
@@ -17,8 +19,18 @@ NUM_VALUES = {"t_off": (-50, -37, -1, 0, 1, 25, 50),
 
 
 @pytest.fixture(scope="module")
-def app(tmp_path_factory):
+def en_app(tmp_path_factory):
     return render.make_app(str(tmp_path_factory.mktemp("set")))
+
+
+@pytest.fixture(params=("en", "ru"))
+def app(en_app, request):
+    """Every width check runs in both languages."""
+    en_app.settings.set("lang", request.param)
+    i18n.use(request.param)
+    yield en_app
+    en_app.settings.set("lang", "en")
+    i18n.use("en")
 
 
 def blank():
@@ -29,15 +41,17 @@ def lit_cols(buf, ys, x0=0, x1=119):
     return [x for x in range(x0, x1 + 1) if any(get_pixel(buf, x, y) for y in ys)]
 
 
-def label_end(label):
+def label_end(text):
     data = bytearray(128 * 8)
     fb = framebuf.FrameBuffer(data, 128, 64, framebuf.MONO_VLSB)
-    T.M.draw(fb, label, S.PAD, 0, 1)
+    T.M.draw(fb, text, S.PAD, 0, 1)
     cols = lit_cols(data, range(64))
     return max(cols)
 
 
 def values_for(key):
+    if key == "lang":              # switching the language is what the app fixture does
+        return (i18n.code(),)
     if key == "tz":
         return [z[0] for z in zones.ZONES]
     if key in NUM_VALUES:
@@ -47,14 +61,14 @@ def values_for(key):
 
 def show(app, sel, mode, first=None, value=None, target=None):
     def setup(a, now):
-        s = a.screens[4]
+        s = a.screens[appmod.SETTINGS]
         s.mode, s.sel = mode, sel
         s.first = max(0, sel - 2) if first is None else first
         if value is not None:
             a.settings.set(S.ITEMS[sel if target is None else target][1], value)
         if mode == S.EDIT:
             s.old = a.settings.get(S.ITEMS[sel][1])
-    return render.frame(app, 4, setup=setup)
+    return render.frame(app, appmod.SETTINGS, setup=setup)
 
 
 def test_spec_extremes_are_covered():
@@ -66,7 +80,7 @@ def test_spec_extremes_are_covered():
 def test_list_label_and_value_do_not_collide(app, monkeypatch):
     n = len(S.ITEMS)
     for i, (label, key, kind, _) in enumerate(S.ITEMS):
-        end = label_end(label)
+        end = label_end(S.label(S.ITEMS[i]))
         assert end <= S.VAL_X - GAP, label
         # value-only render: blank the label of this row
         items = list(S.ITEMS)
@@ -102,18 +116,18 @@ def test_all_zone_long_names_fit(app):
 
 
 def test_formats():
-    assert S.fmt("deep_min", 0) == "выкл"
-    assert S.fmt("heat_min", 0) == "выкл"
-    assert S.fmt("screen_s", 30) == "30 с"
-    assert S.fmt("screen_s", 60) == "1 мин"
-    assert S.fmt("screen_s", 120) == "2 мин"
-    assert S.fmt("deep_min", 180) == "3 ч"
-    labels = [i[0] for i in S.ITEMS]
-    assert "Подогрев" in labels and "Время по Wi-Fi" in labels
+    assert S.fmt("deep_min", 0) == "off"
+    assert S.fmt("heat_min", 0) == "off"
+    assert S.fmt("screen_s", 30) == "30 s"
+    assert S.fmt("screen_s", 60) == "1 min"
+    assert S.fmt("screen_s", 120) == "2 min"
+    assert S.fmt("deep_min", 180) == "3 h"
+    assert S.fmt("tz", "kzn") == "Kazan" and S.fmt_long("tz", "kzn") == "Kazan UTC+3"
+    assert S.fmt("lang", "ru") == "Русский"
 
 
 def test_hints_per_mode(app):
-    s = app.screens[4]
+    s = app.screens[appmod.SETTINGS]
     s.mode = S.COVER
     assert s.hints(0) == ("enter", None)
     s.mode = S.LIST
@@ -142,6 +156,6 @@ def test_edit_shows_step_marks_and_no_scrollbar(app):
 
 def test_edit_has_no_side_arrows(app):
     buf = show(app, 5, S.EDIT, first=5, value=0)
-    # the value "0,0°" is centred; the pill's outer PAD px on both sides stay solid
+    # the value "0.0°" is centred; the pill's outer PAD px on both sides stay solid
     for x in list(range(0, S.PAD)) + list(range(S.PILL_W - S.PAD, S.PILL_W)):
         assert all(get_pixel(buf, x, y) for y in range(S.TOP + 4, S.TOP + 9)), x

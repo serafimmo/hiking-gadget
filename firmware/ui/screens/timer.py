@@ -1,7 +1,7 @@
 # Timer: '*' picks the preset, '#' starts / pauses / resumes, '*' resets while paused.
 # The countdown lives in services/timer.py and fires even with this screen closed.
 # Motion: the preset pill glides to the next preset; on start the preset row rolls up out of
-# its slot and the "5 мин" label with its bar rolls in (reset: the same roll downwards).
+# its slot and the "5 min" label with its bar rolls in (reset: the same roll downwards).
 # The big digits never move.
 import framebuf
 
@@ -12,6 +12,7 @@ from ui import motion as M
 from ui import theme as T
 from ui import widgets as Wg
 from ui.font import CENTER, RIGHT
+from ui.i18n import tr
 from ui.screens.base import Screen
 
 PILL_W = 17                                 # fits "60" with 3 px each side, odd = exact centre
@@ -20,7 +21,6 @@ PILL_H = 11                                 # 2 blank rows around the 7-row caps
 PILL_Y = T.BOTTOM + 1 - PILL_H              # 51..61
 TIME_Y = T.centre(7, PILL_Y - 2, 24)        # 16 in every state, the digits never jump
 LABEL_Y = T.BOTTOM - T.S_UP                 # preset label caps 56..61 while counting
-BAR_X = T.LEFT + T.S.width("60 мин") + 7    # fixed, so the bar does not jump; odd width: dots end on x 118
 BAR_Y = LABEL_Y + 2                         # 2-row bar centred on the label caps (58..59)
 SLOT_TOP = TIME_Y + 24                      # first row under the digits (40)
 ROLL = PILL_H + 3                           # preset row and label row as two rows of one list:
@@ -28,6 +28,12 @@ ROLL = PILL_H + 3                           # preset row and label row as two ro
                                             # it is clipped above row 51, the digits stay on top
 
 _PILL = None                                # pill scratch (34 bytes), allocated on first glide
+
+
+def bar_x():
+    """Left edge of the progress bar: fixed for a language, so the bar does not jump; an even
+    x makes the dotted track end on x 118."""
+    return (T.LEFT + T.S.width(tr("n_min") % 60) + 7) & ~1
 
 
 def mmss(ms):
@@ -42,8 +48,6 @@ def pill_x(i):
 
 
 class TimerScreen(Screen):
-    title = "ТАЙМЕР"
-
     def __init__(self, app):
         super().__init__(app)
         self._glide = None      # (t0, pill x at t0, duration): the pill moving to t.idx
@@ -122,12 +126,12 @@ class TimerScreen(Screen):
     def draw(self, fb, now):
         a = self.app
         t = a.timer
-        Wg.header(fb, self.title)
+        Wg.header(fb, tr("timer"))
         if t.state == tm.RUN and a.clock_known():
             f = a.local_at(t.end)
-            T.S.draw(fb, "ДО %02d:%02d" % (f[3], f[4]), T.RIGHT, T.TOP, 1, RIGHT)
+            T.S.draw(fb, tr("ends") % (f[3], f[4]), T.RIGHT, T.TOP, 1, RIGHT)
         elif t.state == tm.PAUSE:
-            T.S.draw(fb, "ПАУЗА", T.RIGHT, T.TOP, 1, RIGHT)
+            T.S.draw(fb, tr("paused"), T.RIGHT, T.TOP, 1, RIGHT)
         pos = self._slot(now)
         if pos == 0:
             self._presets(fb, t.idx, now)
@@ -144,8 +148,9 @@ class TimerScreen(Screen):
 
     def _label(self, fb, now, dy=0, bar=None):
         t = self.app.timer
-        T.S.draw(fb, "%d мин" % tm.PRESETS_MIN[t.idx], T.LEFT, LABEL_Y + dy)
-        gfx.bar(fb, BAR_X, BAR_Y + dy, 119 - BAR_X, 2, t.progress_permille(now) if bar is None else bar)
+        T.S.draw(fb, tr("n_min") % tm.PRESETS_MIN[t.idx], T.LEFT, LABEL_Y + dy)
+        x = bar_x()
+        gfx.bar(fb, x, BAR_Y + dy, T.RIGHT - x, 2, t.progress_permille(now) if bar is None else bar)
 
     def _presets(self, fb, sel, now, dy=0):
         """Six presets in equal cells across the content width; the chosen one in a pill

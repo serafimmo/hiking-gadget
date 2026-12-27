@@ -7,6 +7,7 @@ from ui import motion as M
 from ui import theme as T
 from ui import widgets as Wg
 from ui.font import CENTER, RIGHT
+from ui.i18n import tr
 from ui.screens.base import Screen
 
 TIME_Y = T.centre(7, T.BOTTOM - 7, 32)      # 15: 8 blank rows above and below the digits
@@ -25,8 +26,6 @@ def group_xs(widths):
 
 
 class Home(Screen):
-    title = "ЧАСЫ"
-
     def __init__(self, app):
         super().__init__(app)
         self.detail = False
@@ -77,8 +76,8 @@ class Home(Screen):
 
     def _date_str(self, f):
         if f is None:
-            return "ВРЕМЯ НЕ ЗАДАНО"
-        return "%s %d %s" % (T.WEEKDAYS[f[6]], f[2], T.MONTHS[f[1] - 1])
+            return tr("no_time")
+        return T.date_str(f)
 
     def _climate(self):
         c = self.app.climate
@@ -148,14 +147,14 @@ class Home(Screen):
         """'#' on home: everything the sensors know, as a calm table. The first row starts
         8 blank rows under the header caps, like the clock digits."""
         a = self.app
-        Wg.header(fb, "ПОДРОБНО", x=T.LEFT + ox)
+        Wg.header(fb, tr("detail"), x=T.LEFT + ox)
         c = self._climate()
         b = a.battery
         rows = (
-            ("Температура", (T.fixed1(c.t10) + "°") if c else "--°"),
-            ("Влажность", ("%d%%" % ((c.rh10 + 5) // 10)) if c else "--%"),
-            ("Точка росы", (T.fixed1(c.dew10) + "°") if c and c.dew10 is not None else "--°"),
-            ("Батарея", ("%d,%02d В" % (b.mv // 1000, b.mv % 1000 // 10)) if b.mv else "--"),
+            (tr("temperature"), (T.fixed1(c.t10) + "°") if c else "--°"),
+            (tr("humidity"), ("%d%%" % ((c.rh10 + 5) // 10)) if c else "--%"),
+            (tr("dew"), (T.fixed1(c.dew10) + "°") if c and c.dew10 is not None else "--°"),
+            (tr("battery"), T.volts(b.mv) if b.mv else "--"),
         )
         base = T.BOTTOM - ROW_PITCH * (len(rows) - 1)
         for label, val in rows:

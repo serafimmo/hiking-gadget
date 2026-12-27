@@ -58,7 +58,7 @@ def test_us_dst(t, expected):
 
 
 def test_russian_zones_have_no_dst():
-    for z in zones.ZONES[:11]:
+    for z in zones.ZONES[:zones.index("utc")]:
         assert z[4] == tu.DST_NONE
     assert tu.utc_offset(utc(2026, 7, 1), zones.find("msk")) == 3 * 3600
 

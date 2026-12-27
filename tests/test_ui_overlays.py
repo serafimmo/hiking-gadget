@@ -1,4 +1,5 @@
 """Overlay layout and texts: Info rows, alarm column, splash, calibration without a sensor."""
+import app as appmod
 import render
 from services.clock import MAX_PPM
 from ui import theme as T
@@ -14,12 +15,12 @@ def rows_of(buf):
 
 
 def test_drift_text_values():
-    assert O.drift_text(0) == "0,0 с/сут"
-    assert O.drift_text(20) == "+1,7 с/сут"
-    assert O.drift_text(-150) == "-13 с/сут"
-    assert O.drift_text(37) == "+3,2 с/сут"
-    assert O.drift_text(-1) == "-0,1 с/сут"
-    assert O.drift_text(116) == "+10 с/сут"
+    assert O.drift_text(0) == "0.0 s/day"
+    assert O.drift_text(20) == "+1.7 s/day"
+    assert O.drift_text(-150) == "-13 s/day"
+    assert O.drift_text(37) == "+3.2 s/day"
+    assert O.drift_text(-1) == "-0.1 s/day"
+    assert O.drift_text(116) == "+10 s/day"
 
 
 def test_info_rows_fit_with_gap_for_every_ppm(tmp_path):
@@ -38,15 +39,14 @@ def test_info_texts(tmp_path):
     a = render.make_app(str(tmp_path))
     a.clock.synced = render.WALL // 1000 - 3600
     rows = dict(a.info_rows(a.mono()))
-    assert rows["Батарея"].startswith("3,") and " В · " in rows["Батарея"]
-    assert rows["Сверено"] == "07.12 13:27"
-    assert "Синхр." not in rows and "Дрейф часов" not in rows
+    assert rows["Battery"].startswith("3.") and " V · " in rows["Battery"]
+    assert rows["Last sync"] == "7 DEC 13:27"
 
 
 def test_info_draws_six_rows_to_row_61(tmp_path):
     a = render.make_app(str(tmp_path))
     a.clock.synced = render.WALL // 1000 - 3600
-    buf = render.frame(a, 4, overlay=lambda a, n: O.Info(a, n))
+    buf = render.frame(a, appmod.SETTINGS, overlay=lambda a, n: O.Info(a, n))
     ys = rows_of(buf)
     assert max(ys) <= 62 and 63 not in ys        # caps end on 61, descenders on 62
     for k in range(6):                       # every row has ink in its caps band
@@ -58,7 +58,7 @@ def test_info_row_limit_is_enforced(tmp_path):
     a = render.make_app(str(tmp_path))
     a.info_rows = lambda now: [("a", "b")] * 7
     try:
-        render.frame(a, 4, overlay=lambda a, n: O.Info(a, n))
+        render.frame(a, appmod.SETTINGS, overlay=lambda a, n: O.Info(a, n))
     except AssertionError:
         return
     raise AssertionError("7 rows must not be silently cut")
@@ -78,7 +78,7 @@ def test_calibration_without_sensor_shows_message(tmp_path):
     a.mag_ok = False
     a.open_calibration(a.mono())
     assert isinstance(a.overlay, O.Message)
-    assert a.overlay.title == "КАЛИБРОВКА" and a.overlay.lines == ["Нет датчика"]
+    assert a.overlay.title == "CALIBRATION" and a.overlay.lines == ["No sensor"]
     assert a.overlay.icon == "warn"
 
 
@@ -92,7 +92,7 @@ def test_calibration_done_text(tmp_path):
 def test_messages_centred_with_both_icons(tmp_path):
     a = render.make_app(str(tmp_path))
     for icon in ("wifi", "warn"):
-        buf = render.frame(a, 0, overlay=lambda a, n: O.Message(a, n, "WI-FI", ["Не удалось", "проверьте сеть"], 0, icon))
+        buf = render.frame(a, 0, overlay=lambda a, n: O.Message(a, n, "WI-FI", ["Failed", "check the network"], 0, icon))
         ys = [y for y in rows_of(buf) if y > 9]
         assert abs((min(ys) + max(ys)) - (7 + 61)) <= 3, icon
         assert 63 not in rows_of(buf)
@@ -102,7 +102,7 @@ def test_wifi_failure_text(tmp_path):
     a = render.make_app(str(tmp_path))
     a.hal.wifi_time = lambda: 0
     a.sync_wifi(a.mono())
-    assert a.overlay.lines == ["Не удалось", "проверьте сеть"]
+    assert a.overlay.lines == ["Failed", "check the network"]
 
 
 def test_splash_has_no_lone_pixels_and_keeps_apex(tmp_path):

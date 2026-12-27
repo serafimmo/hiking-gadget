@@ -6,7 +6,7 @@
 # below the lubber mark and the lock line rises into the panel; unlocking sinks both back.
 # Turning back onto the locked course after leaving it (by ARM degrees or more) gives one
 # calm acknowledgement: the index reaches up to the rim and settles. While the sensor has
-# not answered yet the dots of "Жду данные…" appear one by one (the only loop).
+# not answered yet the dots of "Waiting for data…" appear one by one (the only loop).
 from core.buttons import BACK, EV_PRESS, OK
 from services.compass import cardinal
 from ui import gfx, icons
@@ -14,9 +14,9 @@ from ui import motion as M
 from ui import theme as T
 from ui import widgets as Wg
 from ui.font import CENTER
+from ui.i18n import tr
 from ui.screens.base import Screen
 
-LETTERS = ("С", "В", "Ю", "З")
 CX, CY, R = 31, 33, 29          # card centre and outer radius: ring rows 4..62, x 2..60
 PANEL_CX = 91                   # right panel x 64..118
 NUM_Y = CY - 15                 # digits 18..33, 5 blank, cardinal caps 39..47, 8 blank to
@@ -33,9 +33,9 @@ PANEL_X = 64
 
 def turn_text(d):
     """Which way to turn to face the locked bearing d whole degrees away: "→132°" clockwise,
-    "←15°" counter-clockwise, "180°" dead behind (either way), "на курсе" when facing it."""
+    "←15°" counter-clockwise, "180°" dead behind (either way), "on course" when facing it."""
     if d == 0:
-        return "на курсе"
+        return tr("on_course")
     if abs(d) >= 180:
         return "180°"
     return "%s%d°" % ("→" if d > 0 else "←", abs(d))
@@ -64,8 +64,6 @@ def near(v16, centre16):
 
 
 class CompassScreen(Screen):
-    title = "КОМПАС"
-
     def __init__(self, app):
         super().__init__(app)
         self._still()
@@ -74,7 +72,7 @@ class CompassScreen(Screen):
         self._lk = None             # (t0, bearing10, from, to): index rising in / sinking out
         self._pop = None            # t0 of the on-course acknowledgement
         self._course = None         # [lock10, armed]
-        self._wait0 = None          # when "Жду данные…" started
+        self._wait0 = None          # when "Waiting for data…" started
 
     def enter(self, now):
         self._still()
@@ -138,12 +136,12 @@ class CompassScreen(Screen):
         h10 = a.compass.heading10
         if not a.mag_ok:
             self._wait0 = None
-            Wg.header(fb, self.title)
+            Wg.header(fb, tr("compass"))
             # the same card as the calibration message: warning mark, 6 blank, one line
             w, h = icons.size("warn")
             y = T.centre(7, T.BOTTOM, h + 6 + 7)
             icons.draw(fb, "warn", T.CX - w // 2, y)
-            T.M.draw(fb, "Нет датчика", T.CX, y + h + 6 - 1, 1, CENTER)
+            T.M.draw(fb, tr("no_sensor"), T.CX, y + h + 6 - 1, 1, CENTER)
             return
         if h10 is None:
             self._waiting(fb, now)
@@ -164,8 +162,8 @@ class CompassScreen(Screen):
         self._panel(fb, h10, bearing, a.compass.cal is None, line)
 
     def _waiting(self, fb, now):
-        Wg.header(fb, self.title)
-        s = "Жду данные…"
+        Wg.header(fb, tr("compass"))
+        s = tr("waiting")
         y = T.centre(7, T.BOTTOM, 7) - 1
         T.M.draw(fb, s, T.CX, y, 1, CENTER)
         if self._wait0 is None:
@@ -182,7 +180,7 @@ class CompassScreen(Screen):
     def _course_pop(self, now, lock, h10):
         """Back on the locked course after leaving it: one pulse of the index (1/16 px).
         Armed only by leaving the course by ARM degrees, so sensor noise around 0 never
-        retriggers it; fired by the first frame that reads "на курсе" again."""
+        retriggers it; fired by the first frame that reads "on course" again."""
         d = off_course(lock, h10)
         c = self._course
         if c is None or c[0] != lock:
@@ -210,7 +208,7 @@ class CompassScreen(Screen):
             fb.fill_rect(CX - 3 + i, i, 7 - 2 * i, 1, 1)
 
     def _ticks(self, fb, h16, hide16=None):
-        """Graduation every 10 degrees, none under С; the ones the lock index would crowd
+        """Graduation every 10 degrees, none under N; the ones the lock index would crowd
         give way to it, so the index always sits in a clean gap."""
         for k in range(1, 36):
             b = k * 160
@@ -229,14 +227,16 @@ class CompassScreen(Screen):
                 fb.pixel(x >> 4, y >> 4, 1)
 
     def _letters(self, fb, h16):
-        """С bold, the rest small, always upright, each ink box centred on its bearing."""
+        """North bold, the rest small, always upright, each ink box centred on its bearing."""
         c16 = CX * 16 + 8
         for k in range(4):
             bold = k == 0
-            iw, ih, top = (6, 9, 2) if bold else (4, 6, 0)     # ink box, cap row in the glyph
+            ch = tr("rose")[k]
+            f = T.B if bold else T.S
+            iw, ih, top = f.width(ch), 9 if bold else 6, 2 if bold else 0    # ink box, cap row
             x, y = on_card(h16, k * 1440, (R - (12 if bold else 11)) * 16)
-            (T.B if bold else T.S).draw(fb, LETTERS[k], near(x - iw * 8, c16 - iw * 8),
-                                        near(y - ih * 8, CY * 16 + 8 - ih * 8) - top)
+            f.draw(fb, ch, near(x - iw * 8, c16 - iw * 8),
+                   near(y - ih * 8, CY * 16 + 8 - ih * 8) - top)
 
     def _index(self, fb, h16, lock10, off=0):
         """Locked bearing: a small solid triangle inside the rim pointing outwards, with a
@@ -255,7 +255,7 @@ class CompassScreen(Screen):
 
     def _needle(self, fb, h16):
         """Diamond needle printed on the card: north half solid, south half outline."""
-        tip = on_card(h16, 0, 10 * 16)                    # clear of the С at any angle
+        tip = on_card(h16, 0, 10 * 16)                    # clear of the N at any angle
         tail = on_card(h16, 2880, 10 * 16)
         left = on_card(h16, -1440, 56)
         right = on_card(h16, 1440, 56)
@@ -271,10 +271,10 @@ class CompassScreen(Screen):
         x = PANEL_CX - w // 2
         T.DM.draw(fb, num, x, NUM_Y)
         T.DM.draw(fb, "°", x + w + 2, NUM_Y)             # hangs right, the digits stay centred
-        T.B.draw(fb, cardinal(h10), PANEL_CX, CARD_Y - 2, 1, CENTER)
+        T.B.draw(fb, tr("cardinals")[cardinal(h10)], PANEL_CX, CARD_Y - 2, 1, CENTER)
         y = T.BOTTOM - T.S_UP
         if uncal:
-            s = "калибр."
+            s = tr("uncal")
             wi = icons.size("warn")[0]
             x = PANEL_CX - (wi + ICON_GAP + T.S.width(s)) // 2
             icons.draw(fb, "warn", x, y - 1)

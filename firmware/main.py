@@ -1,7 +1,7 @@
 # Entry point on the gadget (board root, next to app.py).
 #
 #   UP + DOWN held at reset   safe mode: the app does not start, the REPL stays free
-#   after "Выключить"         a key wake-up boots only while '#' is held, else back to sleep
+#   after "Turn off"          a key wake-up boots only while '#' is held, else back to sleep
 #   crash                     traceback appended to /crash.txt and the board restarts; after
 #                             3 crashes in a row it shows the error and sleeps until a key
 #

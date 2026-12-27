@@ -7,7 +7,9 @@ VERSION = 1
 
 # key, default, allowed: tuple of values | (min, max) range for ints | None = any
 SPEC = (
-    ("tz", "msk", None),
+    ("lang", "en", ("en", "ru")),                    # UI language
+    ("tz", "msk", None),                             # city id from core/zones.py
+    ("geo", None, None),                             # exact spot [lat, lon] in 1/100 deg, None = city
     ("screen_s", 20, (10, 15, 20, 30, 60, 120)),   # screen-off timeout, s
     ("bright", 2, (0, 1, 2, 3)),                     # contrast level
     ("deep_min", 30, (0, 10, 30, 60, 180)),          # idle minutes before deep sleep, 0 = never
@@ -15,7 +17,8 @@ SPEC = (
     ("t_off", 0, [-50, 50]),                         # temperature offset, 0.1 degC
     ("decl", 0, [-300, 300]),                        # magnetic declination, 0.1 deg (+ = east)
     ("cal", None, None),                             # compass calibration, see services/compass.py
-    ("timer_i", 2, [0, 5]),                          # last timer preset
+    ("timer_i", 2, [0, 6]),                          # last timer preset, 6 = own duration
+    ("timer_min", 15, [1, 599]),                     # own timer duration, minutes
     ("vibro", 0, (0, 1)),
     ("dev", 0, (0, 1)),                              # developer mode: never sleep, USB stays up
 )

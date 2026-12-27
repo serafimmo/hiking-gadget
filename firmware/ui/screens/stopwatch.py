@@ -10,6 +10,7 @@ from ui import motion as M
 from ui import theme as T
 from ui import widgets as Wg
 from ui.font import RIGHT
+from ui.i18n import tr
 from ui.screens.base import Screen
 from ui.screens.home import TIME_Y as CLOCK_Y
 
@@ -39,8 +40,6 @@ def time_parts(ms):
 
 
 class StopwatchScreen(Screen):
-    title = "СЕКУНДОМЕР"
-
     def __init__(self, app):
         super().__init__(app)
         self._lay = None        # (t0, layout position at t0): 0 = time alone, 1000 = with laps
@@ -114,7 +113,7 @@ class StopwatchScreen(Screen):
 
     def draw(self, fb, now):
         sw = self.app.sw
-        Wg.header(fb, self.title, "st_play" if sw.running else (None if sw.idle() else "st_pause"))
+        Wg.header(fb, tr("stopwatch"), "st_play" if sw.running else (None if sw.idle() else "st_pause"))
         pos = self._layout(now)
         if pos:
             self._laps(fb, now, M.lerp(DROP, 0, pos))
@@ -131,7 +130,7 @@ class StopwatchScreen(Screen):
             y = base - T.S_UP
             if live:
                 icons.draw(fb, "tri", T.LEFT, y + 1)        # the lap that is running now
-            T.S.draw(fb, "Круг %d" % num, T.LEFT + 6, y)
+            T.S.draw(fb, tr("lap") % num, T.LEFT + 6, y)
             T.S.draw(fb, lap_str(dur), T.RIGHT, y, 1, RIGHT)
             base += ROW
         if shift:                   # the new row comes out of the blank gap under the rule

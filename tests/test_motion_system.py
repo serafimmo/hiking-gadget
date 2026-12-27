@@ -10,6 +10,7 @@ from core import power as P
 from fakehal import DeepSleep
 from services import timer as tm
 from ui import motion as M
+from ui.i18n import tr
 from ui.screens import overlays as O
 from ui.screens import settings as S
 
@@ -53,8 +54,8 @@ def at_rest(a):
 def settings_item(a, name):
     now = a.mono()
     a.screens[a.idx].leave(now)
-    a.idx = 4
-    s = a.screens[4]
+    a.idx = appmod.SETTINGS
+    s = a.screens[appmod.SETTINGS]
     s.enter(now)
     s.mode = S.LIST
     s.sel = [i for i, it in enumerate(S.ITEMS) if it[1] == name][0]
@@ -200,7 +201,7 @@ def test_wake_ramps_contrast_up_evenly_without_delaying_the_frame(tmp_path):
     level = appmod.CONTRAST[a.settings.get("bright")]
     assert c[0] == 0 and c[-1] == level and len(c) >= 5
     assert all(y >= x for x, y in zip(c, c[1:]))
-    assert a._fd is None
+    assert not a.light.active()
 
 
 def test_dim_ramps_down_slowly_and_ends_at_the_dim_level(tmp_path):
@@ -394,6 +395,6 @@ def test_wifi_sync_lets_the_card_land_before_the_radio_blocks(tmp_path):
     a.hal.press(B.OK, hold=40)
     run(a, 41)
     ov = seen["overlay"]
-    assert ov.lines == ["Подключение…"]
+    assert ov.lines == [tr("connecting")]
     a.overlay = ov
     assert seen["frame"] == at_rest(a)           # card in place, icon drawn

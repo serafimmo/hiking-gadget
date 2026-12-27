@@ -17,28 +17,30 @@ import framebuf
 from core import zones
 from core.buttons import BACK, DOWN, EV_DOWN, EV_PRESS, EV_REPEAT, OK, UP
 from core.settings import SPEC
-from ui import gfx, icons
+from ui import gfx, i18n, icons
 from ui import motion as M
 from ui import theme as T
 from ui import widgets as Wg
 from ui.font import CENTER, RIGHT
+from ui.i18n import tr
 from ui.screens.base import Screen
 
-# label, settings key or action id, kind ("set" | "num" | "act"), numeric step
+# label (key of the text table), settings key or action id, kind ("set" | "num" | "act"), step
 ITEMS = (
-    ("Часовой пояс", "tz", "set", 0),
-    ("Экран гаснет", "screen_s", "set", 0),
-    ("Яркость", "bright", "set", 0),
-    ("Глубокий сон", "deep_min", "set", 0),
-    ("Подогрев", "heat_min", "set", 0),
-    ("Поправка t°", "t_off", "num", 1),
-    ("Склонение", "decl", "num", 5),
-    ("Калибровка", "calibrate", "act", 0),
-    ("Время по Wi-Fi", "ntp", "act", 0),
-    ("Вибро", "vibro", "set", 0),
-    ("Разработчик", "dev", "set", 0),
-    ("Об устройстве", "info", "act", 0),
-    ("Выключить", "off", "act", 0),
+    ("s_tz", "tz", "set", 0),
+    ("s_screen_s", "screen_s", "set", 0),
+    ("s_bright", "bright", "set", 0),
+    ("s_deep_min", "deep_min", "set", 0),
+    ("s_heat_min", "heat_min", "set", 0),
+    ("s_t_off", "t_off", "num", 1),
+    ("s_decl", "decl", "num", 5),
+    ("s_calibrate", "calibrate", "act", 0),
+    ("s_ntp", "ntp", "act", 0),
+    ("s_vibro", "vibro", "set", 0),
+    ("s_lang", "lang", "set", 0),
+    ("s_dev", "dev", "set", 0),
+    ("s_info", "info", "act", 0),
+    ("s_off", "off", "act", 0),
 )
 ROWS = 4
 ROW_H = 13
@@ -61,29 +63,36 @@ def options(key):
     return []
 
 
+def label(item):
+    return tr(item[0]) if item[0] else ""
+
+
 def fmt(key, v):
     if key == "tz":
-        return zones.find(v)[2]
+        return i18n.city(zones.find(v))
+    if key == "lang":
+        return i18n.lang_name(v)
     if key == "screen_s":
-        return "%d с" % v if v < 60 else "%d мин" % (v // 60)
+        return tr("n_s") % v if v < 60 else tr("n_min") % (v // 60)
     if key == "bright":
         return None                    # drawn as level bars
     if key == "deep_min":
-        return "выкл" if not v else ("%d ч" % (v // 60) if v >= 60 else "%d мин" % v)
+        return tr("off") if not v else (tr("n_h") % (v // 60) if v >= 60 else tr("n_min") % v)
     if key == "heat_min":
-        return "выкл" if not v else "%d мин" % v
+        return tr("off") if not v else tr("n_min") % v
     if key in ("t_off", "decl"):
         return T.signed1(v) + "°"
     if key in ("vibro", "dev"):
-        return "вкл" if v else "выкл"
+        return tr("on") if v else tr("off")
     return ""
 
 
 def fmt_long(key, v):
-    """Value text while editing (room for the whole city name)."""
+    """Value text while editing (room for the city together with its offset)."""
     if key == "tz":
         z = zones.find(v)
-        return "%s %s" % (z[1], z[2]) if z[1] != z[2] else z[1]
+        name, off = i18n.city(z), i18n.zone_label(z)
+        return "%s %s" % (name, off) if name != off else name
     return fmt(key, v)
 
 
@@ -96,8 +105,6 @@ def rank(key, v):
 
 
 class SettingsScreen(Screen):
-    title = "НАСТРОЙКИ"
-
     def __init__(self, app):
         super().__init__(app)
         self.mode = COVER
@@ -264,7 +271,7 @@ class SettingsScreen(Screen):
 
     # --- drawing ---------------------------------------------------------------------------
     def draw(self, fb, now):
-        Wg.header(fb, self.title)
+        Wg.header(fb, tr("settings"))
         px = self._offset(now)
         i = px // ROW_H
         while i < len(ITEMS):
@@ -276,7 +283,7 @@ class SettingsScreen(Screen):
         if px % ROW_H:                  # rows part-way: clip the list to rows TOP..END-1
             fb.fill_rect(0, 0, PILL_W, TOP, 0)
             fb.fill_rect(0, END, PILL_W, T.H - END, 0)
-            Wg.header(fb, self.title)
+            Wg.header(fb, tr("settings"))
         self._lens(fb, now, px)
         if self.mode == EDIT:
             Wg.step_hints(fb)
@@ -319,8 +326,8 @@ class SettingsScreen(Screen):
             self._row(fb, self.sel, y, 0)
 
     def _row(self, fb, i, y, ink):
-        label, key, kind, _ = ITEMS[i]
-        T.M.draw(fb, label, PAD, y + 2, ink)
+        _, key, kind, _ = ITEMS[i]
+        T.M.draw(fb, label(ITEMS[i]), PAD, y + 2, ink)
         if kind == "act":
             w, h = icons.size("chev")
             icons.draw(fb, "chev", VAL_X - w, y + 4, ink)

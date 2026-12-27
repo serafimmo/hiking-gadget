@@ -141,8 +141,7 @@ def test_declination_and_cardinal():
     c = Compass()
     c.feed(2000, 0, 0, 125)
     assert c.heading10 == 125
-    assert cardinal(0) == "С" and cardinal(2700) == "З" and cardinal(3500) == "С"
-    assert cardinal(1340) == "ЮВ"
+    assert [cardinal(h) for h in (0, 2700, 3500, 1340)] == [0, 6, 0, 3]      # N W N SE
 
 
 def test_calibration_removes_offset():

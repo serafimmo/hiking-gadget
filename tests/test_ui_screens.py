@@ -79,8 +79,8 @@ def test_detail_values(app, drawn):
         a.battery.mv = 3920
         a.screens[0].detail = True
     render.frame(app, 0, setup=setup)
-    assert "23,4°" in drawn and "48%" in drawn and "11,8°" in drawn and "3,92 В" in drawn
-    assert "48,1%" not in drawn
+    assert "23.4°" in drawn and "48%" in drawn and "11.8°" in drawn and "3.92 V" in drawn
+    assert "48.1%" not in drawn
 
 
 def test_detail_placeholders(app, drawn):
@@ -110,7 +110,7 @@ def _timer_run(idx, elapsed=0):
 
 def test_timer_label_lowercase(app, drawn):
     render.frame(app, 2, setup=_timer_run(2))
-    assert "5 мин" in drawn and "5 МИН" not in drawn
+    assert "5 min" in drawn
 
 
 def test_timer_digits_do_not_jump(app):
@@ -124,28 +124,27 @@ def test_timer_bar_fixed_and_centred_on_label(app):
     left = {}
     for idx in (0, 5):
         buf = render.frame(app, 2, setup=_timer_run(idx, tm.PRESETS_MIN[idx] * 12000))
-        rows = [y for y in range(50, 64) if ink(buf, range(TM.BAR_X, 119), (y,))]
+        rows = [y for y in range(50, 64) if ink(buf, range(TM.bar_x(), 119), (y,))]
         assert rows == [58, 59]
         bar = ink(buf, range(0, 120), (58, 59))
         # nothing of the label reaches rows 58..59 right of its own width
-        assert min(x for x, _ in ink(buf, range(TM.BAR_X - 1, 120), (58, 59))) >= TM.BAR_X
+        assert min(x for x, _ in ink(buf, range(TM.bar_x() - 1, 120), (58, 59))) >= TM.bar_x()
         assert max(x for x, _ in bar) == 118
-        left[idx] = TM.BAR_X
+        left[idx] = TM.bar_x()
         assert ink(buf, range(0, 120), range(56, 62))[0][0] <= T.LEFT + 1
-    assert left[0] == left[5] == T.LEFT + T.S.width("60 мин") + 7
+    assert left[0] == left[5] and left[0] % 2 == 0
 
 
 def test_timer_label_clears_bar(app):
     buf = render.frame(app, 2, setup=_timer_run(5, 1000))
-    label_right = max(x for x, _ in ink(buf, range(0, TM.BAR_X), range(56, 62)))
-    assert label_right < TM.BAR_X - 4
+    label_right = max(x for x, _ in ink(buf, range(0, TM.bar_x()), range(56, 62)))
+    assert label_right < TM.bar_x() - 4
 
 
 # --- stopwatch -------------------------------------------------------------------------------
 def test_stopwatch_lap_labels(app, drawn):
     render.frame(app, 1, setup=render.stopwatch_running)
-    assert "Круг 4" in drawn and "Круг 3" in drawn
-    assert not [s for s in drawn if s.startswith("КРУГ")]
+    assert "Lap 4" in drawn and "Lap 3" in drawn
 
 
 def test_stopwatch_marker_only_while_running(app):

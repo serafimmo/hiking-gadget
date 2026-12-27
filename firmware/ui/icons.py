@@ -1,5 +1,5 @@
 # 1-bit icons as ASCII art ('#' = lit). Parsed once into FrameBuffers on first use.
-# One set, one rule book (docs/DESIGN.md, "Иконки"):
+# One set, one rule book (docs/DESIGN.md, "Icons"):
 # - every line is 1 px like the S / M fonts (arrows, check, cross, arcs, bars, poles);
 # - shapes with area are solid (triangles, lock body, bell, warning sign), details cut 1 px;
 # - vessels with a level are a 1 px contour plus a solid fill (battery, hourglass, thermometer,
@@ -16,13 +16,13 @@ ART = {
     "pause": ("#..#", "#..#", "#..#", "#..#", "#..#", "#..#", "#..#"),   # the box of play
     "reset": ("#....#", "#...##", "#..###", "#.####", "#..###", "#...##", "#....#"),  # to start
     "lap": ("#....", "###..", "#####", "###..", "#....", "#....", "#...."),   # pennant: the
-    # checkered flag read as the letter "Р" at real size
+    # checkered flag read as the letter P at real size
     "next": ("#.#...", ".#.#..", "..#.#.", "...#.#", "..#.#.", ".#.#..", "#.#..."),
     "ok": (".....#", "....#.", "...#..", "#.#...", ".#...."),
     "back": ("..#...", ".#....", "######", ".#....", "..#..."),
     "enter": (".....#", ".....#", "..#..#", ".#...#", "######", ".#....", "..#..."),
     "close": ("#...#", ".#.#.", "..#..", ".#.#.", "#...#"),   # release the bearing; an open
-    # lock at 7x7 read as the letter "б"
+    # lock at 7x7 read as a letter
     # the two compass hints are 7 wide (theme.py allows it): the infinity needs a middle column
     # for its crossing (at 6 px it read as "oo"), the lock matches it and the 7x7 warn mark
     "lock": ("..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", ".#####."),

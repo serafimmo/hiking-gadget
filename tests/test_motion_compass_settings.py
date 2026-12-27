@@ -4,6 +4,7 @@ mid-animation frames keep the grid, and the on-course acknowledgement fires once
 import framebuf
 import pytest
 
+import app as appmod
 import render
 from core import buttons as B
 from core.buttons import BACK, DOWN, EV_DOWN, EV_PRESS, EV_REPEAT, OK, UP
@@ -14,7 +15,7 @@ from ui.screens import compass as C
 from ui.screens import settings as S
 
 HINT_ROWS = set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7))
-RAIL_ROWS = set(range(2, 38)) | HINT_ROWS
+RAIL_ROWS = set(range(2, 38)) | HINT_ROWS | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
 
 
 # --- helpers ---------------------------------------------------------------------------------
@@ -57,7 +58,7 @@ def sa(tmp_path):
     """Settings page on the cover."""
     a = render.make_app(str(tmp_path))
     render.with_cal(a, a.mono())
-    render.frame(a, 4)
+    render.frame(a, appmod.SETTINGS)
     return a
 
 
@@ -182,7 +183,7 @@ def test_autorepeat_in_the_editor_changes_values_at_once(sa):
     now = sa.mono()
     s = scr(sa)
     key(sa, EV_PRESS, OK, now)
-    s.sel, s.first = 5, 3                         # "Поправка t°", step 0.1
+    s.sel, s.first = 5, 3                         # "Temp. offset", step 0.1
     sa.settings.set("t_off", 0)
     key(sa, EV_PRESS, OK, now + 300)
     t = now + 600

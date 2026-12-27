@@ -4,18 +4,26 @@ import pytest
 
 import render
 from png import get_pixel
+from ui import i18n
 from ui import theme as T
 from ui.screens import compass as C
 
-FREE_FORM = ("Будильник", "Перелистывание (кадр)")       # full-screen flash, mid-slide frame
+FREE_FORM = ("Alarm", "Page slide (one frame)", "Light")       # full-screen flash, mid-slide frame
 RAIL_ROWS = set(range(2, 38)) | set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) \
-    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7))
+    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7)) \
+    | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
 
 
-@pytest.fixture(scope="module")
-def states(tmp_path_factory):
-    every = render.all_states(str(tmp_path_factory.mktemp("st"))) \
-        + render.edge_states(str(tmp_path_factory.mktemp("edge")))
+@pytest.fixture(scope="module", params=("en", "ru"))
+def states(request, tmp_path_factory):
+    render.LANG = request.param
+    try:
+        every = render.all_states(str(tmp_path_factory.mktemp("st"))) \
+            + render.edge_states(str(tmp_path_factory.mktemp("edge"))) \
+            + render.extra_states(str(tmp_path_factory.mktemp("extra")))
+    finally:
+        render.LANG = "en"
+        i18n.use("en")
     return [s for s in every if not s[0].startswith(FREE_FORM)]
 
 
@@ -48,7 +56,7 @@ def test_card_turns_against_the_heading():
     up, left, right = (C.CX * 16 + 8, C.CY * 16 + 8 - 160), (C.CX * 16 + 8 - 160, C.CY * 16 + 8), \
         (C.CX * 16 + 8 + 160, C.CY * 16 + 8)
     east, north = 90 * 16, 0
-    assert C.on_card(east, east, 160) == up          # facing east: В under the lubber mark
+    assert C.on_card(east, east, 160) == up          # facing east: E under the lubber mark
     assert C.on_card(east, north, 160) == left       # and north on the left hand
     assert C.on_card(270 * 16, north, 160) == right  # facing west: north on the right
     assert C.on_card(0, 180 * 16, 160)[1] > C.CY * 16 + 8

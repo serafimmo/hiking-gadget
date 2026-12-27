@@ -54,7 +54,7 @@ def test_normal_hints_follow_the_lock(app):
 
 
 @pytest.mark.parametrize("d,text", [
-    (0, "на курсе"), (1, "→1°"), (132, "→132°"), (-5, "←5°"), (-132, "←132°"),
+    (0, "on course"), (1, "→1°"), (132, "→132°"), (-5, "←5°"), (-132, "←132°"),
     (179, "→179°"), (-179, "←179°"), (180, "180°"), (-180, "180°")])
 def test_turn_text(d, text):
     assert C.turn_text(d) == text
