@@ -9,7 +9,7 @@ import time
 ESPRESSIF_VID = 0x303A
 FOREIGN_VIDS = {0x1A86: "CH340", 0x10C4: "CP210x", 0x0403: "FTDI", 0x067B: "PL2303"}
 ASLEEP_HINT = ("no gadget on USB. Plugged in and awake? In light sleep USB is down: press "
-               "a key, keep it charging, or turn on Settings > Разработчик")
+               "a key, keep it charging, or turn on Settings > Developer")
 
 
 class GadgetError(Exception):

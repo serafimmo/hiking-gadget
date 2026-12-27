@@ -58,7 +58,7 @@ def main():
             y += font.height + 1
         items.append(("%s  (h=%d)" % (name, font.height), buf))
     print(sheet(items, os.path.join(out, "fonts.png"), cols=3, scale=4,
-                title="Шрифты-кандидаты (пропорциональные, кириллица)"))
+                title="Candidate fonts (proportional, Cyrillic)"))
 
 
 if __name__ == "__main__":

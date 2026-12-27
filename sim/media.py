@@ -1,0 +1,139 @@
+"""Pictures for the README, made by the real firmware on virtual time.
+
+    python -X utf8 -I sim/media.py [OUT_DIR]      # default docs/media
+
+hero.png     one frame of each page
+tour.gif     a walk through the pages: real key presses, real animations
+compass.gif  the card following a turn, with a locked bearing
+"""
+import math
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import render  # noqa: E402  (puts firmware/ on the path)
+from PIL import Image  # noqa: E402
+from png import BEZEL, LIT, OFF, PAPER, frame_image, sheet  # noqa: E402
+
+import app as appmod  # noqa: E402
+from core import buttons as B  # noqa: E402
+
+STEP = 40           # ms between GIF frames: about what the panel shows over I2C
+SCALE = 4
+
+
+class Film:
+    """Runs an app and samples what is on the panel every STEP ms."""
+
+    def __init__(self, a):
+        self.a = a
+        self.shots = []             # [(frame, ms on screen)]
+        self.next = a.hal.t
+
+    def run(self, ms, each=None):
+        hal = self.a.hal
+        end = hal.t + ms
+        while hal.t < end:
+            if each:
+                each(hal.t)
+            self.a.step()
+            while self.next <= hal.t:
+                buf = hal.last
+                if self.shots and self.shots[-1][0] == buf:
+                    self.shots[-1][1] += STEP
+                else:
+                    self.shots.append([buf, STEP])
+                self.next += STEP
+
+    def press(self, key, then=700, hold=80):
+        self.a.hal.press(key, hold=hold)
+        self.run(then)
+
+    def save(self, path):
+        pal = Image.new("P", (1, 1))
+        pal.putpalette(list(OFF + LIT + BEZEL + PAPER) + [0] * (768 - 12))
+        frames = []
+        for buf, _ in self.shots:
+            img = frame_image(buf, SCALE)
+            out = Image.new("RGB", (img.width + 24, img.height + 24), BEZEL)
+            out.paste(img, (12, 12))
+            frames.append(out.quantize(palette=pal, dither=Image.Dither.NONE))
+        frames[0].save(path, save_all=True, append_images=frames[1:], loop=0, optimize=False,
+                       duration=[d for _, d in self.shots], disposal=1)
+        return path
+
+
+def fresh():
+    a = render.make_app(tempfile.mkdtemp())
+    render.with_cal(a, a.mono())
+    a.settings.set("dev", True)             # stays awake, as on USB power
+    a.hal.advance(50)
+    return a
+
+
+def tour(path):
+    a = fresh()
+    f = Film(a)
+    f.run(1200)
+    f.press(B.OK, 1300)                     # clock: next view
+    f.press(B.BACK, 700)
+    f.press(B.DOWN, 900)                    # stopwatch
+    f.press(B.OK, 1700)
+    f.press(B.BACK, 1500)                   # two laps
+    f.press(B.BACK, 1300)
+    f.press(B.OK, 700)
+    f.press(B.DOWN, 900)                    # timer
+    f.press(B.BACK, 450)
+    f.press(B.BACK, 450)
+    f.press(B.OK, 2000)
+    f.press(B.DOWN, 600)                    # compass
+    t0, h0 = a.hal.t, a.hal.mag.heading
+    f.run(3200, lambda t: turn(a, h0, t - t0, 3000, 75))
+    f.press(B.DOWN, 1900)                   # sun
+    f.press(B.OK, 1700)
+    f.press(B.DOWN, 900)                    # settings
+    f.press(B.OK, 450)
+    for _ in range(4):
+        f.press(B.DOWN, 330)
+    f.press(B.BACK, 500)
+    f.press(B.DOWN, 1000)                   # back at the clock
+    return f.save(path)
+
+
+def turn(a, start, t, dur, by):
+    p = max(0.0, min(1.0, t / dur))
+    a.hal.mag.heading = (start + by * (1 - math.cos(math.pi * p)) / 2) % 360
+
+
+def compass(path):
+    a = fresh()
+    a.hal.mag.heading = 318.0
+    render.frame(a, appmod.COMPASS)
+    f = Film(a)
+    f.run(700)
+    f.press(B.OK, 700)                      # lock the bearing
+    for by in (118, -118):
+        t0, h0 = a.hal.t, a.hal.mag.heading
+        f.run(3000, lambda t: turn(a, h0, t - t0, 2600, by))
+    f.press(B.OK, 500)
+    return f.save(path)
+
+
+HERO = ("Clock", "Clock: details (#)", "Stopwatch: running, laps", "Timer: running",
+        "Compass: bearing locked", "Settings: list")
+
+
+def hero(path, names=HERO, cols=3):
+    states = dict(render.all_states(tempfile.mkdtemp()) + render.extra_states(tempfile.mkdtemp()))
+    return sheet([(n.split(":")[0], states[n]) for n in names], path, cols=cols, scale=3)
+
+
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(render.ROOT, "docs", "media")
+    os.makedirs(out, exist_ok=True)
+    for p in (hero(os.path.join(out, "hero.png")), tour(os.path.join(out, "tour.gif")),
+              compass(os.path.join(out, "compass.gif"))):
+        print(p, os.path.getsize(p) // 1024, "KB")

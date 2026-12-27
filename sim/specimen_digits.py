@@ -17,12 +17,12 @@ from ui.font import CENTER, Font  # noqa: E402
 
 # label, style, height, stroke, width
 VARIANTS = [
-    ("geo, штрих 3", "geo", 32, 3, 18),
-    ("geo, штрих 2 (тонкие)", "geo", 32, 2, 18),
-    ("geo, штрих 4 (жирные)", "geo", 30, 4, 18),
-    ("seg, штрих 3", "seg", 32, 3, 17),
-    ("seg, штрих 4", "seg", 30, 4, 17),
-    ("geo, штрих 3, узкие", "geo", 32, 3, 16),
+    ("geo, stroke 3", "geo", 32, 3, 18),
+    ("geo, stroke 2 (thin)", "geo", 32, 2, 18),
+    ("geo, stroke 4 (bold)", "geo", 30, 4, 18),
+    ("seg, stroke 3", "seg", 32, 3, 17),
+    ("seg, stroke 4", "seg", 30, 4, 17),
+    ("geo, stroke 3, narrow", "geo", 32, 3, 16),
 ]
 
 
@@ -51,9 +51,9 @@ def main():
         xl.draw(fb2, "0123", 2, 0)
         xl.draw(fb2, "4567", 2, 32)
         xl.draw(fb2, "89", 86, 16)
-        items.append(("%d. все цифры" % (i + 1), buf2))
+        items.append(("%d. all digits" % (i + 1), buf2))
     print(sheet(items, os.path.join(out, "digits.png"), cols=4, scale=4,
-                title="Крупные цифры: стили"))
+                title="Large digits: styles"))
 
 
 if __name__ == "__main__":

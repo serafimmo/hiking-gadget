@@ -88,7 +88,7 @@ def choice_sheet(rows, path, scale=4, title=None, note=None):
             d.text((cx, cy), label, font=fl, fill=ACCENT if rec else INK)
             if rec:
                 lw = d.textlength(label, font=fl)
-                d.text((cx + lw + 14, cy + 5), "советую", font=fs, fill=ACCENT)
+                d.text((cx + lw + 14, cy + 5), "recommended", font=fs, fill=ACCENT)
             box = (cx, cy + cap_h, cx + fw - 1, cy + cap_h + fh - 1)
             d.rounded_rectangle(box, radius=8, fill=BEZEL,
                                 outline=ACCENT if rec else None, width=3 if rec else 0)
