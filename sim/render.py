@@ -13,6 +13,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, "firmware")]
+sys.modules.setdefault("render", sys.modules[__name__])     # states_*.py import this very module
 
 from fakehal import FakeHal  # noqa: E402
 from png import sheet  # noqa: E402
