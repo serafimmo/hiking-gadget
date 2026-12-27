@@ -46,6 +46,8 @@ ART = {
     "dew": ("..#..", "..#..", ".#.#.", "#...#", "#...#", "#...#", ".###."),
     # inline next to the small font on the compass panel, and above running text in cards
     "warn": ("...#...", "..###..", "..#.#..", ".##.##.", ".#####.", "###.###", "#######"),
+    # the sun on the compass card: a 3x3 disc and eight loose rays, nothing like the lock index
+    "card_sun": ("...#...", ".#...#.", "..###..", "#.###.#", "..###..", ".#...#.", "...#..."),
     "wifi": ("..#####..", ".#.....#.", "#.......#", "...###...", "..#...#..", ".........",
              "....#...."),
     # big moments above the bold font: 9 rows like its caps
