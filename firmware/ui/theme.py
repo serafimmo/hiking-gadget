@@ -24,8 +24,8 @@ HEADER_H = 9        # header band: caps 1..6, descenders to 7, one blank row
 HINT_OK_Y = 41
 HINT_BACK_Y = 55
 HINT_X = 122
-HOLD_X = 123        # "hold for more": dots at x 123, 125, 127, two rows above the 7-row slot
-HOLD_DY = -2
+HOLD_X = 123        # "hold for more": dots at x 123, 125, 127, two blank rows above the 7-row slot
+HOLD_DY = -3
 
 S = Font(f5x7)        # small caps labels: caps rows y..y+5
 M = Font(f6x10)       # running text: caps rows y+1..y+7
