@@ -175,6 +175,7 @@ class Board:
         self.wdt_feeds = 0
         self.stdin, self.stdout = "", []
         self.wifi_ok, self.wifi_active, self.wifi_polls, self.wifi_joined = True, False, 0, None
+        self.ap_ok, self.ap_active, self.ap_cfg, self.ap_net, self.stations = True, False, {}, None, []
 
     def advance(self, ms):
         self.t += ms
@@ -325,12 +326,29 @@ class WDT:
 
 class WLAN:
     def __init__(self, iface):
-        pass
+        self.ap = iface == 1
 
     def active(self, on=None):
+        if self.ap:
+            if on is not None:
+                if on and not BOARD.ap_ok:
+                    raise OSError("WiFi Out of Memory")
+                BOARD.ap_active = on
+            return BOARD.ap_active
         if on is not None:
             BOARD.wifi_active = on
         return BOARD.wifi_active
+
+    def config(self, **kw):
+        assert self.ap and BOARD.ap_active, "the driver rejects this before active(True)"
+        BOARD.ap_cfg = kw
+
+    def ifconfig(self, cfg):
+        BOARD.ap_net = cfg
+
+    def status(self, what):
+        assert self.ap and what == "stations"
+        return list(BOARD.stations)
 
     def connect(self, ssid, pw):
         BOARD.wifi_joined, BOARD.wifi_polls = (ssid, pw), 0
@@ -407,5 +425,5 @@ def install(board):
     s = types.ModuleType("select")
     s.POLLIN, s.poll = 1, Poll
     n = types.ModuleType("network")
-    n.STA_IF, n.WLAN = 0, WLAN
+    n.STA_IF, n.AP_IF, n.AUTH_WPA2_PSK, n.WLAN = 0, 1, 3, WLAN
     return {"machine": m, "esp32": e, "time": t, "select": s, "network": n}

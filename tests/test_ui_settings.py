@@ -148,14 +148,15 @@ def test_edit_shows_step_marks_and_no_scrollbar(app):
     Wg.step_hints(framebuf.FrameBuffer(expect, 128, 64, framebuf.MONO_VLSB))
     want = {(x, y) for x in range(T.RAIL, 128) for y in range(2, 38) if get_pixel(expect, x, y)}
     assert want
-    for sel in (0, 5, 6):
+    for sel in [render.s_index(k) for k in ("tz", "t_off", "decl")]:
         assert rail_rows(show(app, sel, S.EDIT)) == want
     assert rail_rows(show(app, 2, S.LIST)) != want       # the list keeps its scrollbar
     assert rail_rows(show(app, 0, S.COVER)) == set()
 
 
 def test_edit_has_no_side_arrows(app):
-    buf = show(app, 5, S.EDIT, first=5, value=0)
+    i = render.s_index("t_off")
+    buf = show(app, i, S.EDIT, first=i, value=0)
     # the value "0.0°" is centred; the pill's outer PAD px on both sides stay solid
     for x in list(range(0, S.PAD)) + list(range(S.PILL_W - S.PAD, S.PILL_W)):
         assert all(get_pixel(buf, x, y) for y in range(S.TOP + 4, S.TOP + 9)), x

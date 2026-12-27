@@ -78,6 +78,11 @@ class FakeHal:
         self.vib = False
         self.ntp_ms = None
         self.wifi = None
+        self.ap_bind = None         # no sockets on the PC; tests set ("127.0.0.1", 0, 0)
+        self.ap = None              # name of the network while it is up
+        self.ap_ok = True
+        self.ap_joined = 0
+        self.ap_starts = 0
 
     # --- time ----------------------------------------------------------------------------
     def ticks_ms(self):
@@ -170,3 +175,20 @@ class FakeHal:
 
     def save_wifi(self, ssid, pw):
         self.wifi = (ssid, pw)
+
+    def wifi_name(self):
+        return self.wifi[0] if self.wifi else ""
+
+    def ap_start(self, ssid):
+        if not self.ap_ok:
+            return None
+        self.ap = ssid
+        self.ap_starts += 1
+        return "192.168.4.1", "%08d" % (48151622 + self.ap_starts)
+
+    def ap_clients(self):
+        return self.ap_joined if self.ap else 0
+
+    def ap_stop(self):
+        self.ap = None
+        self.ap_joined = 0

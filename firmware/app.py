@@ -24,6 +24,7 @@ from ui.i18n import tr
 from ui.screens import overlays as O
 from ui.screens.compass import CompassScreen
 from ui.screens.home import Home
+from ui.screens.phone import PhoneSetup
 from ui.screens.settings import SettingsScreen
 from ui.screens.stopwatch import StopwatchScreen
 from ui.screens.sun import SunScreen
@@ -86,6 +87,7 @@ class App:
         self.screens = [Home(self), StopwatchScreen(self), TimerScreen(self),
                         CompassScreen(self), SunScreen(self), SettingsScreen(self)]
         self.overlay = None
+        self.portal = None          # phone setup: the network of the open card, polled here
         self.trans = None           # (t0, kind, start): page slide +1/-1 or O.SHEET_IN/OUT
         self._grab = False          # a closed overlay's last frame is still to become the sheet
         self.dots_until = 0
@@ -157,6 +159,8 @@ class App:
             if self._button(kind, key, now):
                 break
         self.bridge.poll(now)
+        if self.portal:
+            self.portal.poll(now)
         if self.timer.tick(now):
             self._timer_fired(now)
         if self.timer.state == DONE and not self.timer.ringing(now):
@@ -327,7 +331,8 @@ class App:
         busy = self.trans or self.light.active()    # a slide or a contrast ramp in progress
         if held or busy:
             wait = min(wait, 10)
-        light = not dev and not held and not busy
+        # (light sleep would take the phone's network down)
+        light = not dev and not held and not busy and not (self.portal and self.portal.running())
         hal.nap(min(wait, 1000 if light else 20), light)
 
     def _after_sleep(self):
@@ -344,6 +349,7 @@ class App:
     def power_down(self, now, manual=False, cutoff=False):
         """Deep sleep. Timers keep running (RTC memory + timer wake-up)."""
         self.off = manual
+        self._use_portal(None)
         self.settings.flush()
         self.clock.save()
         self.history.save()
@@ -421,17 +427,25 @@ class App:
             self._vib = want
             self.hal.vibrate(want)
 
+    def _use_portal(self, portal):
+        """Phone setup goes with its card: closed, replaced (alarm) or powered down = radio off."""
+        if self.portal:
+            self.portal.stop()
+        self.portal = portal
+
     def open_overlay(self, ov):
         """Over a screen it slides up on a sheet (overlays.sheet_open); over one it swaps."""
         tr, self.trans = self.trans, None
         if self.overlay is None and ov.slide_in:
             self.trans = O.sheet_open(self, ov, tr, self.mono())
         self.overlay = ov
+        self._use_portal(getattr(ov, "portal", None))
         self.redraw = True
 
     def close_overlay(self, ov):
         if self.overlay is ov:
             self.overlay = None
+            self._use_portal(None)
             now = self.mono()
             self.compass_active(True, now)
             self.redraw = True
@@ -465,6 +479,8 @@ class App:
             self.open_overlay(O.PowerOff(self, now))
         elif action == "ntp":
             self.sync_wifi(now)
+        elif action == "phone":
+            self.open_overlay(PhoneSetup(self, now))
 
     def sync_wifi(self, now):
         O.wifi_sync(self, now)
