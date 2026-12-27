@@ -100,9 +100,9 @@ def test_detail_push_and_back(app):
     frames = capture(a, M.BASE + 40)
     check_grid(frames)
     assert len(moving(frames, main, frames[-1][1])) >= 5
-    assert home.interval(a.mono()) == a.ms_to_next_second()
+    assert home.interval(a.mono()) == 0               # redrawn only when its data changes
     at_rest(a)
-    a.hal.press(B.OK)
+    a.hal.press(B.BACK)                               # '*' brings the clock back
     until(a, lambda: not home.detail)
     frames = capture(a, M.BASE + 40)
     check_grid(frames)
@@ -118,7 +118,7 @@ def test_second_press_retargets_from_where_the_push_is(app):
     mid = now + M.BASE // 3
     p = home._page(mid)
     assert 0 < p < 1000
-    assert home.on_key(B.EV_PRESS, B.OK, mid) and not home.detail
+    assert home.on_key(B.EV_PRESS, B.BACK, mid) and not home.detail
     assert home._page(mid) == p                       # no jump: it turns back from here
     assert home._page(mid + M.BASE) == 0
 
@@ -138,7 +138,7 @@ def test_minute_rolls_only_the_changed_digits(tmp_path):
     assert len(mid) >= 4
     for buf in mid:                                   # "14:" stays put, the date and climate too
         assert lit(buf, range(0, 54), range(64)) == lit(after, range(0, 54), range(64))
-    assert a.screens[0].interval(a.mono()) == a.ms_to_next_second()
+    assert a.screens[0].interval(a.mono()) == 60000 - a.hal.wall_ms() % 60000 + 3
     at_rest(a)
 
 
@@ -323,4 +323,4 @@ def test_disabled_motion_lands_at_once(app, monkeypatch):
     assert scr.interval(now) == (a.timer.end - now) % 1000 + 1
     home = a.screens[0]
     home.on_key(B.EV_PRESS, B.OK, now)
-    assert home.interval(now) == a.ms_to_next_second() and home._page(now) == 1000
+    assert home.interval(now) == 0 and home._page(now) == 1000

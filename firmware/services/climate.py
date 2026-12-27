@@ -1,6 +1,7 @@
-# Temperature / humidity from the SHT45: measured only while the screen is on, optional
-# periodic heater pulse against condensation, dew point. Values are fixed-point ints
-# (tenths of degC / %RH) so the UI renders identically on the PC and the device.
+# Temperature / humidity from the SHT45: measured while the screen is on, plus one reading per
+# history slot while it is off (sample). Optional periodic heater pulse against condensation, dew
+# point. Values are fixed-point ints (tenths of degC / %RH) so the UI renders identically on the
+# PC and the device.
 import math
 
 PERIOD_MS = 5000          # sampling period while the screen is on
@@ -20,7 +21,8 @@ def dew_point10(t10, rh10):
 class Climate:
     def __init__(self, sensor):
         self.sensor = sensor        # object with read() -> (t_milliC, rh_milli) and heat()
-        self.t10 = None
+        self.t10 = None             # with the user's offset
+        self.raw10 = None           # as measured, for the history
         self.rh10 = None
         self.dew10 = None
         self.t_read = None          # mono ms of the last good reading
@@ -44,6 +46,15 @@ class Climate:
                 self.errors += 1
         if now < self.next_at or now < self.settle_until:
             return False
+        return self._read(now, offset10)
+
+    def sample(self, now, offset10):
+        """One reading while the screen is off: no heater. Returns True on new data."""
+        if self.sensor is None or now < self.settle_until:
+            return False
+        return self._read(now, offset10)
+
+    def _read(self, now, offset10):
         self.next_at = now + PERIOD_MS
         try:
             t_m, rh_m = self.sensor.read()
@@ -51,7 +62,8 @@ class Climate:
             self.errors += 1
             return False
         self.errors = 0
-        self.t10 = (t_m + 50) // 100 + offset10
+        self.raw10 = (t_m + 50) // 100
+        self.t10 = self.raw10 + offset10
         self.rh10 = max(0, min(1000, (rh_m + 50) // 100))
         self.dew10 = dew_point10(self.t10, self.rh10)
         self.t_read = now
