@@ -44,6 +44,20 @@ T = {
     "done": "Done",
     # --- sun, moon ---
     "sun": "SUN",
+    "to_sunset": "TO SUNSET",
+    "to_sunrise": "TO SUNRISE",
+    "u_h": "h",                                     # units next to large digits
+    "u_m": "m",
+    "u_min": "min",
+    "polar_day": "Polar day",
+    "polar_night": "Polar night",
+    "no_sunset": "the sun does not set",
+    "no_sunrise": "the sun does not rise",
+    "moon": "MOON",
+    "phases": ("NEW MOON", "WAXING CRESCENT", "FIRST QUARTER", "WAXING GIBBOUS", "FULL MOON",
+               "WANING GIBBOUS", "LAST QUARTER", "WANING CRESCENT"),
+    "day_len": "Day",
+    "noon": "Noon",
     # --- settings ---
     "settings": "SETTINGS",
     "s_tz": "City",

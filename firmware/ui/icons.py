@@ -27,6 +27,7 @@ ART = {
     # for its crossing (at 6 px it read as "oo"), the lock matches it and the 7x7 warn mark
     "lock": ("..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", ".#####."),
     "calib": (".#...#.", "#.#.#.#", "#..#..#", "#.#.#.#", ".#...#."),   # figure eight
+    "moon": ("..###.", ".###..", "###...", "###...", "###...", ".###..", "..###."),   # crescent
     # value stepping while editing: next to the up / down keys, in the rail
     "up": ("..#..", ".###.", "#####"),
     "down": ("#####", ".###.", "..#.."),
