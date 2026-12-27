@@ -169,7 +169,7 @@ def test_settings_list_edit_and_cancel(tmp_path):
     run(a, 50)
     a.go(-1, a.mono())                           # settings page
     run(a, 400)
-    for k in (B.OK, B.DOWN, B.OK, B.UP, B.OK):   # open, go to "screen off", edit, +1, keep
+    for k in (B.OK,) + (B.DOWN,) * 4 + (B.OK, B.UP, B.OK):   # open, "screen off", edit, +1, keep
         hal.press(k)
         run(a, 300)
     assert a.settings.get("screen_s") == 30

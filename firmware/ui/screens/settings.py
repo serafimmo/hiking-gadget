@@ -10,6 +10,7 @@
 # - Editing: a new value rolls in like a drum, in the direction of the key (UP = up the
 #   scale: the old value leaves downwards); brightness cells fill or drain instead.
 #   '*' rolls the restored value back in.
+# - The header names the group of the selected row; a new name rolls in the way the list moves.
 # The pill is a lens: a small buffer with the pill and the inverted text, blitted over the
 # rows, so whatever passes under it (rows, a rolling value) is clipped to its edges.
 import framebuf
@@ -25,23 +26,31 @@ from ui.font import CENTER, RIGHT
 from ui.i18n import tr
 from ui.screens.base import Screen
 
-# label (key of the text table), settings key or action id, kind ("set" | "num" | "act"), step
-ITEMS = (
-    ("s_tz", "tz", "set", 0),
-    ("s_screen_s", "screen_s", "set", 0),
-    ("s_bright", "bright", "set", 0),
-    ("s_deep_min", "deep_min", "set", 0),
-    ("s_heat_min", "heat_min", "set", 0),
-    ("s_t_off", "t_off", "num", 1),
-    ("s_decl", "decl", "num", 5),
-    ("s_calibrate", "calibrate", "act", 0),
-    ("s_ntp", "ntp", "act", 0),
-    ("s_vibro", "vibro", "set", 0),
-    ("s_lang", "lang", "set", 0),
-    ("s_dev", "dev", "set", 0),
-    ("s_info", "info", "act", 0),
-    ("s_off", "off", "act", 0),
+# label (key of the text table), settings key or action id, kind ("set" | "num" | "act"), step.
+# Listed by group: the header names the group of the selected row.
+GROUPS = (
+    ("g_place", (
+        ("s_phone", "phone", "act", 0),
+        ("s_tz", "tz", "set", 0),
+        ("s_ntp", "ntp", "act", 0))),
+    ("g_screen", (
+        ("s_bright", "bright", "set", 0),
+        ("s_screen_s", "screen_s", "set", 0),
+        ("s_lang", "lang", "set", 0))),
+    ("g_sensors", (
+        ("s_calibrate", "calibrate", "act", 0),
+        ("s_decl", "decl", "num", 5),
+        ("s_t_off", "t_off", "num", 1),
+        ("s_heat_min", "heat_min", "set", 0))),
+    ("g_system", (
+        ("s_vibro", "vibro", "set", 0),
+        ("s_deep_min", "deep_min", "set", 0),
+        ("s_dev", "dev", "set", 0),
+        ("s_info", "info", "act", 0),
+        ("s_off", "off", "act", 0))),
 )
+ITEMS = tuple([it for _, items in GROUPS for it in items])
+GROUP_OF = tuple([g for g, items in GROUPS for _ in items])      # header key of every row
 ROWS = 4
 ROW_H = 13
 TOP = 10            # rows 10..61: text caps y+3..y+9, 3 blank rows above and below
@@ -121,6 +130,7 @@ class SettingsScreen(Screen):
         self._wipe = None       # (t0, from w, to w): the pill growing in / drawing back
         self._roll = None       # (t0, dir, key, old value): a value rolling in the pill
         self._lev = None        # (t0, old level): brightness cells filling / draining
+        self._head = None       # (t0, old key, dir): the header changing its name
 
     @property
     def captures_nav(self):
@@ -161,6 +171,9 @@ class SettingsScreen(Screen):
         s = self._slide
         return to if s is None else M.tween(now, s[0], M.FAST, s[1], to)
 
+    def _title(self):
+        return "settings" if self.mode == COVER else GROUP_OF[self.sel]
+
     def _pill_w(self, now):
         wp = self._wipe
         if wp is None:
@@ -172,7 +185,7 @@ class SettingsScreen(Screen):
 
     def interval(self, now):
         for an, dur in ((self._glide, M.FAST), (self._slide, M.FAST), (self._roll, M.FAST),
-                        (self._lev, M.FAST)):
+                        (self._lev, M.FAST), (self._head, M.FAST)):
             if an is not None and M.active(now, an[0], dur):
                 return M.FRAME_MS
         wp = self._wipe
@@ -187,6 +200,7 @@ class SettingsScreen(Screen):
                 self._wipe = (now, self._pill_w(now), PILL_W)
                 self._glide = self._roll = self._lev = None
                 self.mode = LIST
+                self._head = (now, "settings", 1)
                 return True
             return False
         item = ITEMS[self.sel]
@@ -204,9 +218,10 @@ class SettingsScreen(Screen):
                     self._roll = self._lev = None
                 return True
             if kind == EV_PRESS and key == BACK:
-                w = self._pill_w(now)
+                w, name = self._pill_w(now), self._title()
                 self._close()
                 self._wipe = (now, w, 0)
+                self._head = (now, name, -1)
                 return True
             return True                 # swallow everything else while the list is open
         # EDIT
@@ -216,6 +231,8 @@ class SettingsScreen(Screen):
         if kind == EV_PRESS and key == OK:
             self.mode = LIST
             self._roll = self._lev = None
+            if item[1] == "tz" and self.app.settings.get("tz") != self.old:
+                self._set("geo", None)      # an exact place set by phone was near the old city
             self.app.settings_changed(flush=True)
             return True
         if kind == EV_PRESS and key == BACK:
@@ -233,12 +250,15 @@ class SettingsScreen(Screen):
         y = self._pill_y(now)
         px = self._offset(now)
         first = self.first
+        name = self._title()
         self.sel = (self.sel + d) % len(ITEMS)
         if self.sel < self.first:
             self.first = self.sel
         elif self.sel >= self.first + ROWS:
             self.first = self.sel - ROWS + 1
         self._glide = (now, y)
+        if self._title() != name:
+            self._head = (now, name, d)
         if abs(self.first - first) == 1:
             self._slide = (now, px)
         elif self.first != first:
@@ -271,7 +291,6 @@ class SettingsScreen(Screen):
 
     # --- drawing ---------------------------------------------------------------------------
     def draw(self, fb, now):
-        Wg.header(fb, tr("settings"))
         px = self._offset(now)
         i = px // ROW_H
         while i < len(ITEMS):
@@ -283,7 +302,11 @@ class SettingsScreen(Screen):
         if px % ROW_H:                  # rows part-way: clip the list to rows TOP..END-1
             fb.fill_rect(0, 0, PILL_W, TOP, 0)
             fb.fill_rect(0, END, PILL_W, T.H - END, 0)
-            Wg.header(fb, tr("settings"))
+        h = self._head
+        e = 1000 if h is None else M.ease_out(M.progress(now, h[0], M.FAST))
+        new = tr(self._title())
+        Wg.roll_text(fb, T.S, new if h is None else tr(h[1]), new, T.LEFT, T.LEFT, T.TOP, e,
+                     h is not None and h[2] < 0)
         self._lens(fb, now, px)
         if self.mode == EDIT:
             Wg.step_hints(fb)

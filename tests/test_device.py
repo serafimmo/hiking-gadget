@@ -267,6 +267,42 @@ def test_wifi_time_joins_asks_and_switches_the_radio_off(dev, monkeypatch):
     assert b.t - t0 >= dev.device.WIFI_TIMEOUT_MS and not b.wifi_active
 
 
+def test_own_network_for_phone_setup(dev):
+    hal = make_hal(dev)
+    b = dev.board
+    ip, pw = hal.ap_start("HIKE")
+    assert ip == "192.168.4.1" and len(pw) == 8 and pw.isdigit()
+    assert b.ap_active and b.ap_cfg["ssid"] == "HIKE" and b.ap_cfg["key"] == pw
+    assert b.ap_cfg["security"] == 3                  # WPA2, never an open network
+    assert b.ap_net[0] == b.ap_net[3] == ip           # phones ask us for names
+    assert hal.ap_clients() == 0
+    b.stations = [(b"mac",)]
+    assert hal.ap_clients() == 1
+    hal.ap_stop()
+    assert not b.ap_active
+    assert hal.ap_start("HIKE")[1] != pw               # fresh every time
+    hal.ap_stop()
+    b.ap_ok = False
+    assert hal.ap_start("HIKE") is None and not b.ap_active
+
+
+def test_password_digits_are_unbiased(dev, monkeypatch):
+    feed = iter([255, 250, 249, 0, 13])
+    monkeypatch.setattr(dev.device.os, "urandom", lambda n: bytes([next(feed)]))
+    assert dev.device.random_digits(3) == "903"        # 250..255 are thrown away
+
+
+def test_stored_network_name(dev):
+    hal = make_hal(dev)
+    assert hal.wifi_name() == ""
+    hal.save_wifi("Дом", "secret")
+    assert hal.wifi_name() == "Дом"
+    for junk in ("[1]", "{}", "nope"):
+        with open(dev.root + "wifi.json", "w") as f:
+            f.write(junk)
+        assert hal.wifi_name() == ""
+
+
 # --- main.py -----------------------------------------------------------------------------------
 def sim_frame(tmp_path, setup):
     """What the PC simulator draws for the same state."""

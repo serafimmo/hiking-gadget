@@ -3,6 +3,7 @@
 # Lines marked VERIFY depend on behaviour the stage-1 hardware spike must confirm.
 import gc
 import json
+import os
 import select
 import socket
 import struct
@@ -25,6 +26,17 @@ NTP_1900 = 2208988800
 WIFI_TIMEOUT_MS = 15000
 OLED_RETRY_MS = 5000
 MAX_INPUT = 512
+AP_IP = "192.168.4.1"
+
+
+def random_digits(n):
+    """n decimal digits from the hardware random source, every digit equally likely."""
+    out = ""
+    while len(out) < n:
+        b = os.urandom(1)[0]
+        if b < 250:
+            out += str(b % 10)
+    return out
 
 
 def sntp_ms(host, timeout_s=3):
@@ -269,3 +281,48 @@ class DeviceHal:
             except OSError:
                 pass
             w.active(False)
+
+    def wifi_name(self):
+        """Name of the stored network, "" if there is none. The password stays in the file."""
+        try:
+            with open(self.wifi_file) as f:
+                cfg = json.load(f)
+            return str(cfg.get("ssid") or "")
+        except (OSError, ValueError, AttributeError):
+            return ""
+
+    # --- own Wi-Fi network (phone setup) ---------------------------------------------------------
+    ap_bind = ("0.0.0.0", 80, 53)               # where services/portal.py listens: http, dns
+
+    def ap_start(self, ssid):
+        """Open a WPA2 network with a fresh 8-digit password -> (address, password), or None.
+        VERIFY on the real board, together with the phone's captive-portal page."""
+        try:
+            import network
+            self.feed()
+            w = network.WLAN(network.AP_IF)
+            w.active(True)
+            pw = random_digits(8)               # the radio is on: the generator is truly random
+            w.config(ssid=ssid, security=network.AUTH_WPA2_PSK, key=pw, max_clients=2)
+            # the last address is the DNS server the phone is told to use: this gadget
+            w.ifconfig((AP_IP, "255.255.255.0", AP_IP, AP_IP))
+            self.feed()
+            return AP_IP, pw
+        except (OSError, RuntimeError, ValueError):
+            self.ap_stop()
+            return None
+
+    def ap_clients(self):
+        """How many phones have joined."""
+        try:
+            import network
+            return len(network.WLAN(network.AP_IF).status("stations"))
+        except (OSError, RuntimeError, ValueError):
+            return 0
+
+    def ap_stop(self):
+        try:
+            import network
+            network.WLAN(network.AP_IF).active(False)
+        except (OSError, RuntimeError):
+            pass

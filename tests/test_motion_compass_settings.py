@@ -88,8 +88,8 @@ SETTINGS_FLOWS = (
     ("scroll", [(EV_PRESS, OK)] + [(EV_DOWN, DOWN)] * 4, M.FAST),
     ("wrap", [(EV_PRESS, OK), (EV_DOWN, UP)], M.FAST),
     ("drum", [(EV_PRESS, OK), (EV_DOWN, DOWN), (EV_PRESS, OK), (EV_DOWN, UP)], M.FAST),
-    ("bright", [(EV_PRESS, OK), (EV_DOWN, DOWN), (EV_DOWN, DOWN), (EV_PRESS, OK),
-                (EV_DOWN, UP)], M.FAST),
+    ("bright", [(EV_PRESS, OK), (EV_DOWN, DOWN), (EV_DOWN, DOWN), (EV_DOWN, DOWN),
+                (EV_PRESS, OK), (EV_DOWN, UP)], M.FAST),
     ("cancel", [(EV_PRESS, OK), (EV_DOWN, DOWN), (EV_PRESS, OK), (EV_DOWN, UP),
                 (EV_PRESS, BACK)], M.FAST),
     ("close", [(EV_PRESS, OK), (EV_PRESS, BACK)], M.FAST),
@@ -183,7 +183,7 @@ def test_autorepeat_in_the_editor_changes_values_at_once(sa):
     now = sa.mono()
     s = scr(sa)
     key(sa, EV_PRESS, OK, now)
-    s.sel, s.first = 5, 3                         # "Temp. offset", step 0.1
+    s.sel, s.first = render.s_index("t_off"), 6     # "Temp. offset", step 0.1
     sa.settings.set("t_off", 0)
     key(sa, EV_PRESS, OK, now + 300)
     t = now + 600
@@ -201,7 +201,7 @@ def test_value_at_its_limit_does_not_roll(sa):
     now = sa.mono()
     s = scr(sa)
     key(sa, EV_PRESS, OK, now)
-    s.sel, s.first = 5, 3
+    s.sel, s.first = render.s_index("t_off"), 6
     lo, hi = [a for k, _, a in S.SPEC if k == "t_off"][0]
     sa.settings.set("t_off", hi)
     key(sa, EV_PRESS, OK, now + 300)
@@ -214,7 +214,7 @@ def test_brightness_cells_fill_from_the_bottom(sa):
     s = scr(sa)
     sa.settings.set("bright", 1)
     key(sa, EV_PRESS, OK, now)
-    s.sel, s.first = 2, 0
+    s.sel, s.first = render.s_index("bright"), 1
     key(sa, EV_PRESS, OK, now + 300)
     key(sa, EV_DOWN, UP, now + 600)
     assert sa.settings.get("bright") == 2

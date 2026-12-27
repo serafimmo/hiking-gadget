@@ -134,6 +134,12 @@ def settings_list(a, now, sel=2, mode=1):
         s.old = a.settings.get(s_items_key(sel))
 
 
+def s_index(key):
+    """Row of a settings key: the order of the list may change."""
+    from ui.screens.settings import ITEMS
+    return [it[1] for it in ITEMS].index(key)
+
+
 def s_items_key(i):
     from ui.screens.settings import ITEMS
     return ITEMS[i][1]
@@ -167,7 +173,7 @@ def all_states(tmp):
     with_cal(a, a.mono())
     add(("Settings: cover", frame(a, appmod.SETTINGS)))
     add(("Settings: list", frame(a, appmod.SETTINGS, setup=lambda a, n: settings_list(a, n, 2))))
-    add(("Settings: editing the city", frame(a, appmod.SETTINGS, setup=lambda a, n: settings_list(a, n, 0, 2))))
+    add(("Settings: editing the city", frame(a, appmod.SETTINGS, setup=lambda a, n: settings_list(a, n, s_index("tz"), 2))))
     a.screens[appmod.SETTINGS].mode = 0
     add(("Calibration", frame(a, 3, overlay=calib_overlay)))
     add(("Turning off", frame(a, 0, overlay=lambda a, n: O.PowerOff(a, n))))
@@ -323,10 +329,10 @@ def edge_states(tmp):
     s = a.screens[appmod.SETTINGS]
     longest = max(zones.ZONES, key=lambda z: T.M.width(s_fmt_long(z[0])))[0]
     for name, sel, mode, key, val in (("Settings: end of the list", len(ITEMS) - 1, 1, None, None),
-                                      ("Settings: editing the t° offset", 5, 2, "t_off", -25),
-                                      ("Settings: editing brightness", 2, 2, "bright", 3),
-                                      ("Settings: editing deep sleep", 3, 2, "deep_min", 0),
-                                      ("Settings: editing, longest city", 0, 2, "tz", longest)):
+                                      ("Settings: editing the t° offset", s_index("t_off"), 2, "t_off", -25),
+                                      ("Settings: editing brightness", s_index("bright"), 2, "bright", 3),
+                                      ("Settings: editing deep sleep", s_index("deep_min"), 2, "deep_min", 0),
+                                      ("Settings: editing, longest city", s_index("tz"), 2, "tz", longest)):
         def setup(a, now, sel=sel, mode=mode, key=key, val=val):
             s.mode, s.sel = mode, sel
             s.first = max(0, min(sel - 1, len(ITEMS) - 4))
