@@ -15,7 +15,8 @@ from ui.screens import stopwatch as SW
 from ui.screens import timer as TM
 
 RAIL_ROWS = set(range(2, 38)) | set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) \
-    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7))
+    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7)) \
+    | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
 
 
 def lit(buf, xs, ys):
@@ -165,7 +166,7 @@ def test_lap_shifts_the_rows_under_a_fixed_rule(app):
     settle(a, 1, render.stopwatch_running)
     sw = a.sw
     a.hal.press(B.BACK)
-    until(a, lambda: sw.laps == 4)                    # acts on key-down, at once
+    until(a, lambda: sw.laps == 4)                    # acts on the release: a hold lists the laps
     scr = a.screens[1]
     assert scr._shift is not None and scr.interval(scr._shift + M.FAST - 1) == M.FRAME_MS
     rule = [(x, SW.SEP_Y) for x in range(T.LEFT, 119, 2)]
@@ -223,6 +224,7 @@ def test_start_during_reset_counts_from_zero(app):
     scr = a.screens[1]
     now = a.mono()
     scr.on_key(B.EV_DOWN, B.BACK, now)
+    scr.on_key(B.EV_PRESS, B.BACK, now)               # there are laps: acts on the release
     scr.on_key(B.EV_DOWN, B.OK, now + 50)             # start again mid-animation
     assert a.sw.running and a.sw.elapsed(now + 50) == 0
     scr.on_key(B.EV_DOWN, B.BACK, now + 60)           # and lap: the block rises from where it is
@@ -268,7 +270,7 @@ def test_pill_glides_digits_stay(app):
 
 def test_wrap_glides_back_over_the_row(app):
     a = app
-    settle(a, 2, tsetup(5))
+    settle(a, 2, tsetup(tm.OWN))
     a.hal.press(B.BACK)
     until(a, lambda: a.timer.idx == 0)
     assert a.screens[2]._glide[2] == M.BASE
@@ -282,9 +284,9 @@ def test_keys_during_the_glide_act_at_once(app):
     scr = a.screens[2]
     now = a.mono()
     scr.on_key(B.EV_PRESS, B.BACK, now)
-    x = scr._pill_x(now + 40)
+    x = scr._pill(now + 40)
     scr.on_key(B.EV_PRESS, B.BACK, now + 40)
-    assert a.timer.idx == 2 and scr._pill_x(now + 40) == x      # retargets from where it is
+    assert a.timer.idx == 2 and scr._pill(now + 40) == x      # retargets from where it is
     scr.on_key(B.EV_PRESS, B.OK, now + 60)
     assert a.timer.state == tm.RUN and a.timer.end == now + 60 + 5 * 60000
 

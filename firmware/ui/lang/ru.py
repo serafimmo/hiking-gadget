@@ -31,11 +31,15 @@ T = {
     # --- stopwatch ---
     "stopwatch": "СЕКУНДОМЕР",
     "lap": "Круг %d",
+    "laps": "КРУГИ",
+    "total": "ВСЕГО %s",
+    "fastest": "лучший",
+    "slowest": "худший",
     # --- timer, alarm ---
     "timer": "ТАЙМЕР",
     "ends": "ДО %02d:%02d",
     "paused": "ПАУЗА",
-    "time_up": "Время вышло",
+    "time_up": "Таймер %s",
     # --- compass, calibration ---
     "compass": "КОМПАС",
     "rose": ("С", "В", "Ю", "З"),

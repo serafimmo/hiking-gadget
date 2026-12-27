@@ -56,7 +56,7 @@ class App:
         self.clock = Clock(hal, root + "clock.json")
         self.clock.boot()
         self.sw = Stopwatch()
-        self.timer = Timer(self.settings.get("timer_i"))
+        self.timer = Timer(self.settings.get("timer_i"), self.settings.get("timer_min"))
         self.compass = Compass(hal.mount)
         self.compass.set_cal(self.settings.get("cal"))
         self.climate = Climate(hal.climate)

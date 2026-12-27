@@ -25,11 +25,15 @@ T = {
     # --- stopwatch ---
     "stopwatch": "STOPWATCH",
     "lap": "Lap %d",
+    "laps": "LAPS",
+    "total": "TOTAL %s",
+    "fastest": "fastest",
+    "slowest": "slowest",
     # --- timer, alarm ---
     "timer": "TIMER",
     "ends": "ENDS %02d:%02d",
     "paused": "PAUSED",
-    "time_up": "Time's up",
+    "time_up": "%s timer",
     # --- compass, calibration ---
     "compass": "COMPASS",
     "rose": ("N", "E", "S", "W"),                   # letters on the card

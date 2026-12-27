@@ -67,9 +67,10 @@ def test_info_row_limit_is_enforced(tmp_path):
 def test_alarm_column_centred(tmp_path):
     a = render.make_app(str(tmp_path))
     buf = render.frame(a, 2, overlay=lambda a, n: O.Alarm(a, n - 100))   # dark phase
-    ys = rows_of(buf)
+    from ui.screens.alarm import HINT_X                 # left of the "+1" hint: the column
+    ys = [y for y in range(64) if any(lit(buf, x, y) for x in range(HINT_X))]
     assert min(ys) == 5 and max(ys) == 58
-    xs = [x for x in range(128) if any(lit(buf, x, y) for y in range(64))]
+    xs = [x for x in range(HINT_X) if any(lit(buf, x, y) for y in range(64))]
     assert 63 not in ys and abs((min(xs) + max(xs)) - 127) <= 1
 
 
