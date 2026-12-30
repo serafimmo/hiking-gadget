@@ -21,6 +21,9 @@ SEP_Y = 44                                  # dotted rule above the two lap rows
 TIME_Y_LAPS = CLOCK_Y                       # 15: 8 blank rows under the header, like the clock
 FRAC_GAP = 2                                # main digits to ".cc": the dot sits 3 px from both
 ROW = 8                                     # lap row pitch
+INSET = 6                                   # lap text from both sides: room for the marker on the
+                                            # left, and the "hold" dots of the rail, level with the
+                                            # upper row, do not read as its last characters
 DROP = T.H - SEP_Y + 4                      # lap block travel: off screen with margin, so the
                                             # ease-out tail never lingers on the bottom edge
 
@@ -151,12 +154,12 @@ class StopwatchScreen(Screen):
             y = base - T.S_UP
             if live:
                 icons.draw(fb, "tri", T.LEFT, y + 1)        # the lap that is running now
-            T.S.draw(fb, tr("lap") % num, T.LEFT + 6, y)
-            T.S.draw(fb, lap_str(dur), T.RIGHT, y, 1, RIGHT)
+            T.S.draw(fb, tr("lap") % num, T.LEFT + INSET, y)
+            T.S.draw(fb, lap_str(dur), T.RIGHT - INSET, y, 1, RIGHT)
             base += ROW
         if shift:                   # the new row comes out of the blank gap under the rule
             fb.fill_rect(0, SEP_Y + off - ROW, T.RIGHT, ROW + 3, 0)
-        gfx.dots_h(fb, T.LEFT, SEP_Y + off, 118, 2)
+        gfx.dots_h(fb, T.LEFT, SEP_Y + off, T.RIGHT - T.LEFT, 2)
         if shift or off:
             fb.fill_rect(0, T.H - 1, T.W, 1, 0)             # row 63 stays dark
 

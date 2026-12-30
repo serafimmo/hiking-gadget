@@ -1,5 +1,6 @@
 # One climate graph of the clock page: the last 24 hours of temperature or humidity.
-#   left column   name, current value, highest (up) and lowest (down) of the day
+#   header        the name and "24 hours"
+#   left column   current value, highest (up) and lowest (down) of the day
 #   right         the line, 72 columns of 20 minutes, ending at now with a small square;
 #                 the same two triangles sit where the extremes were; dotted lines at 0, 6, 12
 #                 and 18 o'clock (without a set clock: 6, 12 and 18 hours ago, no numbers)
@@ -9,6 +10,7 @@ import framebuf
 from services.history import HUM, SLOT_MS, SLOTS, TEMP
 from ui import gfx, icons
 from ui import theme as T
+from ui.font import RIGHT
 from ui.i18n import tr
 
 VALUE_Y = 11
@@ -22,8 +24,8 @@ GRID_H = 6 * 3600000
 MARK_ROWS = 4                               # extremes closer than this get no marks: a flat day
 FEW = 6                                     # samples; below: "collecting"
 CALM = 8                                    # 1/8 px: a step below one pixel is sensor noise
-# the cached frame: page aligned rows 8..63, columns 42..118
-BX, BY, BW, BH = 42, 8, 77, 56
+# the cached frame: page aligned rows 8..63, columns 40..116
+BX, BY, BW, BH = 40, 8, 77, 56
 STEP = {TEMP: 10, HUM: 5}                   # the scale ends on whole degrees / 5 %
 
 
@@ -46,12 +48,12 @@ def big(fb, s, unit, x, y):
         s, unit = s[:i], s[i:] + unit
     if s[0] == "-" and s != "--":           # a short minus
         fb.fill_rect(x, y + 7, 4, 2, 1)
-        x, s = x + 6, s[1:]
+        x, s = x + 5, s[1:]
     x = T.DM.draw(fb, s, x, y)
     if unit == "%":                         # the bold one reads as a z
         T.S.draw(fb, unit, x + 3, y + 15 - T.S_UP)
     else:
-        T.B.draw(fb, unit, x + 2, y + 15 - T.B_UP)
+        T.B.draw(fb, unit, x + 1, y + 15 - T.B_UP)
 
 
 class Graph:
@@ -103,6 +105,7 @@ class Graph:
             self._plot(now, key[2])
         unit = "°" if self.kind == TEMP else "%"
         T.S.draw(fb, tr("g_temp" if self.kind == TEMP else "g_hum"), T.LEFT + ox, T.TOP)
+        T.S.draw(fb, tr("g_day"), T.RIGHT + ox, T.TOP, 1, RIGHT)
         big(fb, self._now_text(), unit, T.LEFT + ox, VALUE_Y)
         if self._span:
             off = self._offset()

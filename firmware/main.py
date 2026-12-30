@@ -1,6 +1,7 @@
 # Entry point on the gadget (board root, next to app.py).
 #
 #   UP + DOWN held at reset   safe mode: the app does not start, the REPL stays free
+#   timer wake-up             the app starts dark: a climate sample, or a timer about to end
 #   after "Turn off"          a key wake-up boots only while '#' is held, else back to sleep
 #   crash                     traceback appended to /crash.txt and the board restarts; after
 #                             3 crashes in a row it shows the error and sleeps until a key
@@ -140,7 +141,7 @@ def main(root="/"):
         if board.USE_WDT:
             hal.wdt = machine.WDT(timeout=board.WDT_MS)
         import app
-        a = app.App(hal, root)
+        a = app.App(hal, root, quiet=not cold and machine.wake_reason() == machine.TIMER_WAKE)
         if cold:
             from ui.screens import overlays
             a.open_overlay(overlays.Splash(a, a.mono()))

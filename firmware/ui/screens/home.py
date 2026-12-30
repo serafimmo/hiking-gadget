@@ -18,7 +18,9 @@ from ui.screens.torch import Torch
 
 TIME_Y = T.centre(7, T.BOTTOM - 7, 32)      # 15: 8 blank rows above and below the digits
 ICON_GAP = 2
-PUSH = 120                                  # the next view sits one content width to the right
+PUSH = T.W + 8                              # the next view sits a screen to the right, 8 columns
+                                            # further: in motion the two texts never touch
+BATT_X = T.WIDE - 12
 ROW_PITCH = 13                              # detail baselines 22, 35, 48, 61
 CLOCK, DETAIL, TEMP_DAY, HUM_DAY = range(4)  # the views, in the order of '#'
 VIEWS = 4
@@ -29,7 +31,7 @@ TICK_GAP = 2000                             # a minute change counts as a tick o
 def group_xs(widths):
     """x of three groups: first flush left, last flush right, the middle one centred between."""
     x0 = T.LEFT
-    x2 = T.RIGHT - widths[2]
+    x2 = T.WIDE - widths[2]
     return x0, (x0 + widths[0] + x2 - widths[1]) // 2, x2
 
 
@@ -45,6 +47,8 @@ class Home(Screen):
         self._to = 0            # position of the view on the strip clock, details, ..., clock
         self._back = None       # strip position '*' put the clock at, while it slides back
         self._push = None       # (t0, strip position at t0 in permille of a view)
+        self._carry = False     # this push involves the clock, which has no hints and owns the
+                                # whole width: the other view brings its hints along
         self.graphs = {TEMP_DAY: Graph(app, TEMP), HUM_DAY: Graph(app, HUM)}
         self._roll = None       # (t0, time string before the tick)
         self._min = None        # last minute of day drawn on the clock page, its text
@@ -121,10 +125,11 @@ class Home(Screen):
             self._back = self._to
             self.view = CLOCK
         self._push = (now, p)
+        self.app.dots_until = now       # the views pass where the page dots are
         return True
 
     def hints(self, now):
-        return (None, None) if self.view == CLOCK else ("next", "back")
+        return (None, None) if self.view == CLOCK or self._carry else ("next", "back")
 
     def _page(self, now):
         """Position on the strip of views, 1000 a view (eased): where the push is right now."""
@@ -139,6 +144,7 @@ class Home(Screen):
 
     def _view_at(self, i):
         return CLOCK if self._back is not None and i <= self._back else i % VIEWS
+
     # --- data helpers ----------------------------------------------------------------------
     def _time_str(self):
         a = self.app
@@ -172,37 +178,43 @@ class Home(Screen):
         pos = self._page(now)
         i, part = pos // 1000, pos % 1000
         ox = -(PUSH * part // 1000)
-        self._draw_view(fb, self._view_at(i), now, ox)
+        a, b = self._view_at(i), self._view_at(i + 1)
+        self._carry = part > 0 and CLOCK in (a, b)
+        self._draw_view(fb, a, now, ox)
         if part:
-            self._draw_view(fb, self._view_at(i + 1), now, ox + PUSH)
-            fb.fill_rect(0, 0, T.LEFT, T.H, 0)                  # clip to the content area
-            fb.fill_rect(T.RIGHT, 0, T.W - T.RIGHT, T.H, 0)     # (the rail is drawn after)
+            self._draw_view(fb, b, now, ox + PUSH)
+            if not self._carry:                 # the same hints on both: they stay, drawn after
+                fb.fill_rect(T.RIGHT, 0, T.W - T.RIGHT, T.H, 0)
         self._shown = self._state(now)
 
     def _draw_view(self, fb, view, now, ox):
         if view == CLOCK:
             self._draw_main(fb, now, ox)
-        elif view == DETAIL:
+            return
+        if view == DETAIL:
             self._draw_detail(fb, ox)
         else:
             self.graphs[view].draw(fb, now, ox)
+        if self._carry:
+            Wg.hints(fb, "next", "back", ox=ox)
+
     def _draw_main(self, fb, now, ox=0):
         a = self.app
         s, f = self._time_str()
         self._tick(s, f, now)
         T.S.draw(fb, self._date_str(f), T.LEFT + ox, T.TOP)
         b = a.battery
-        Wg.battery(fb, 107 + ox, T.TOP, b.pct(), b.charging(), b.low(), a.hal.wall_ms() // 1000)
-        Wg.status_icons(fb, 107 + ox, a.timer_running(), a.sw.running)
+        Wg.battery(fb, BATT_X + ox, T.TOP, b.pct(), b.charging(), b.low(), a.hal.wall_ms() // 1000)
+        Wg.status_icons(fb, BATT_X + ox, a.timer_running(), a.sw.running)
         r = self._roll
         e = M.ease_in_out(M.progress(now, r[0], M.BASE)) if r else 1000
         if e < 1000:
             xl = T.XL
-            Wg.roll_text(fb, xl, r[1], s, T.CX + ox - (xl.width(r[1]) >> 1),
-                      T.CX + ox - (xl.width(s) >> 1), TIME_Y, e)
+            Wg.roll_text(fb, xl, r[1], s, T.WIDE_CX + ox - (xl.width(r[1]) >> 1),
+                         T.WIDE_CX + ox - (xl.width(s) >> 1), TIME_Y, e)
         else:
             self._roll = None
-            T.XL.draw(fb, s, T.CX + ox, TIME_Y, 1, CENTER)
+            T.XL.draw(fb, s, T.WIDE_CX + ox, TIME_Y, 1, CENTER)
         self._climate_row(fb, ox)
 
     def _climate_row(self, fb, ox=0):

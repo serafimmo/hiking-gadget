@@ -1,17 +1,15 @@
 """The grid from ui/theme.py, checked on every rendered state, so spacing cannot drift
-back: content stays out of the gutter and the rail, nothing touches the bottom edge."""
+back: content stays out of the gutter and the rail, nothing touches the edges of the glass."""
+import grid
 import pytest
 
 import render
-from png import get_pixel
 from ui import i18n
 from ui import theme as T
 from ui.screens import compass as C
 
-FREE_FORM = ("Alarm", "Page slide (one frame)", "Light")       # full-screen flash, mid-slide frame
-RAIL_ROWS = set(range(2, 38)) | set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) \
-    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7)) \
-    | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
+FREE_FORM = ("Alarm", "Light")                      # full-screen flash
+WIDE = ("Clock", "Page slide (one frame)")          # no hints: the whole width
 
 
 @pytest.fixture(scope="module", params=("en", "ru"))
@@ -27,29 +25,28 @@ def states(request, tmp_path_factory):
     return [s for s in every if not s[0].startswith(FREE_FORM)]
 
 
-def lit(buf, xs, ys):
-    return [(x, y) for x in xs for y in ys if get_pixel(buf, x, y)]
-
-
-HINT_ROWS = set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7))
-
-
-def test_gutter_between_content_and_rail_is_dark(states):
+def test_every_state_keeps_the_grid(states):
     for name, buf in states:
-        assert not lit(buf, (120,), range(64)), name
-        # x 121 only for a 7 px key hint, never for content or the indicators
-        assert not lit(buf, (121,), [y for y in range(64) if y not in HINT_ROWS]), name
+        bad = grid.problems(buf, name.startswith(WIDE))
+        assert not bad, (name, bad[:5])
 
 
-def test_rail_holds_only_hints_and_indicators(states):
-    for name, buf in states:
-        stray = [p for p in lit(buf, range(T.RAIL, 128), range(64)) if p[1] not in RAIL_ROWS]
-        assert not stray, (name, stray[:5])
+def test_the_clock_uses_the_whole_width(states):
+    """Its corners sit in the corners of the glass and the digits in the middle."""
+    buf = dict(states)["Clock"]
+    xs = [x for x, _ in grid.lit(buf, range(128), range(64))]
+    assert (min(xs), max(xs)) == (T.LEFT, T.WIDE - 1)
+    xs = [x for x, _ in grid.lit(dict(states)["Clock not set"], range(128), range(15, 45))]
+    assert abs(min(xs) + max(xs) - 127) <= 1                    # "--:--" is symmetric
 
 
-def test_bottom_row_stays_dark(states):
-    for name, buf in states:
-        assert not lit(buf, range(128), (63,)), name
+def test_hold_dots_and_hints_share_the_axis(states):
+    """The dots stand two blank rows above their icon, as wide as the icon at most."""
+    buf = dict(states)["Compass: bearing locked"]
+    cross = T.HINT_OK_Y + 1
+    assert grid.lit(buf, range(119, 128), (cross - 3,)) == [(x, cross - 3) for x in (121, 123, 125)]
+    assert not grid.lit(buf, range(119, 128), (cross - 2, cross - 1))
+    assert [x for x, _ in grid.lit(buf, range(119, 128), (cross,))] == [121, 125]
 
 
 def test_card_turns_against_the_heading():

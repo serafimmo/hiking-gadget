@@ -21,8 +21,8 @@ from ui.i18n import tr
 from ui.screens.base import Screen
 from ui.screens.bearing import PILL_W, Dial
 
-CX, CY, R = 31, 33, 29          # card centre and outer radius: ring rows 4..62, x 2..60
-PANEL_CX = 91                   # right panel x 64..118
+CX, CY, R = 30, 33, 29          # card centre and outer radius: ring rows 4..62, x 1..59
+PANEL_CX = 89                   # right panel x 62..116
 NUM_Y = CY - 15                 # digits 18..33, 5 blank, cardinal caps 39..47, 8 blank to
 CARD_Y = NUM_Y + 21             # the lock line: heading + side read as one group
 IDX_TIP, IDX_BASE, IDX_HW = 424, 376, 40   # lock index: radii 26.5 / 23.5 px, half base 2.5 px
@@ -32,7 +32,7 @@ HIDE_DOT, HIDE_TICK = 96, 144   # graduation hidden under the index: closer than
 ARM = 3                         # whole degrees off course that re-arm the acknowledgement
 LINE_DROP = 7                   # the lock line rises from below the bottom edge (rows)
 ICON_GAP = 2                    # icon to text, as in the home screen climate line
-PANEL_X = 64
+PANEL_X = 62
 SUN_R = 388                     # the sun: 7x7 on the rim, centre 24.25 px out, clear of the ring
 SUN_DOT, SUN_TICK = 192, 208    # graduation hidden under the sun: closer than 12 / 13 degrees
 SUN_CLEAR = 20 * 16             # the lock index passes in front: closer than this no sun
@@ -217,8 +217,8 @@ class CompassScreen(Screen):
             # the same card as the calibration message: warning mark, 6 blank, one line
             w, h = icons.size("warn")
             y = T.centre(7, T.BOTTOM, h + 6 + 7)
-            icons.draw(fb, "warn", T.CX - w // 2, y)
-            T.M.draw(fb, tr("no_sensor"), T.CX, y + h + 6 - 1, 1, CENTER)
+            icons.draw(fb, "warn", T.WIDE_CX - w // 2, y)      # no hints here
+            T.M.draw(fb, tr("no_sensor"), T.WIDE_CX, y + h + 6 - 1, 1, CENTER)
             return
         if h10 is None:
             self._waiting(fb, now)

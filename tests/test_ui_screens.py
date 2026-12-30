@@ -49,19 +49,19 @@ def test_climate_groups_keep_spacing(t10, rh10, dew10):
     w = _widths(t10, rh10, dew10)
     x0, x1, x2 = H.group_xs(w)
     assert x0 == T.LEFT
-    assert x2 + w[2] == T.RIGHT                   # ink of the last group ends at x 118
+    assert x2 + w[2] == T.WIDE                    # ink of the last group ends at x 126
     assert x1 - (x0 + w[0]) >= 6
     assert x2 - (x1 + w[1]) >= 6
 
 
-def test_climate_row_stays_in_content_area(app):
+def test_climate_row_stays_on_the_glass(app):
     for t10, rh, dew in ((-400, 1000, -500), (600, 1000, 300), (-123, 1000, -125), (234, 481, 118)):
         def setup(a, n, v=(t10, rh, dew)):
             a.climate.t10, a.climate.rh10, a.climate.dew10 = v
         buf = render.frame(app, 0, setup=setup)
         assert ink(buf, range(0, 1), range(48, 62)) == []
-        assert ink(buf, range(119, 122), range(48, 62)) == []
-        assert ink(buf, range(1, 119), range(53, 62))
+        assert ink(buf, range(127, 128), range(48, 62)) == []
+        assert ink(buf, range(1, 127), range(53, 62))
 
 
 def test_home_placeholders(app, drawn):
@@ -124,12 +124,12 @@ def test_timer_bar_fixed_and_centred_on_label(app):
     left = {}
     for idx in (0, 5):
         buf = render.frame(app, 2, setup=_timer_run(idx, tm.PRESETS_MIN[idx] * 12000))
-        rows = [y for y in range(50, 64) if ink(buf, range(TM.bar_x(), 119), (y,))]
+        rows = [y for y in range(50, 64) if ink(buf, range(TM.bar_x(), T.RIGHT), (y,))]
         assert rows == [58, 59]
         bar = ink(buf, range(0, 120), (58, 59))
         # nothing of the label reaches rows 58..59 right of its own width
         assert min(x for x, _ in ink(buf, range(TM.bar_x() - 1, 120), (58, 59))) >= TM.bar_x()
-        assert max(x for x, _ in bar) == 118
+        assert max(x for x, _ in bar) == T.RIGHT - 1
         left[idx] = TM.bar_x()
         assert ink(buf, range(0, 120), range(56, 62))[0][0] <= T.LEFT + 1
     assert left[0] == left[5] and left[0] % 2 == 0

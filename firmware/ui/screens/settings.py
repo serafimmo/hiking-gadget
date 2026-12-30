@@ -55,9 +55,11 @@ ROWS = 4
 ROW_H = 13
 TOP = 10            # rows 10..61: text caps y+3..y+9, 3 blank rows above and below
 END = TOP + ROWS * ROW_H    # first row below the list (62)
-PILL_W = 120        # selection bar x 0..119
-PAD = 4             # text inset inside the bar, both sides
-VAL_X = PILL_W - PAD
+PILL_X = T.LEFT     # selection bar x 1..116, the width of the content
+PILL_W = T.RIGHT - T.LEFT
+PAD = 3             # text inset inside the bar, both sides
+LAB_X = PILL_X + PAD
+VAL_X = PILL_X + PILL_W - PAD
 LEV_W = 22          # brightness: four 4x5 cells 2 px apart; ink ends where text ink ends
 
 COVER, LIST, EDIT = 0, 1, 2
@@ -300,8 +302,8 @@ class SettingsScreen(Screen):
             self._row(fb, i, y, 1)
             i += 1
         if px % ROW_H:                  # rows part-way: clip the list to rows TOP..END-1
-            fb.fill_rect(0, 0, PILL_W, TOP, 0)
-            fb.fill_rect(0, END, PILL_W, T.H - END, 0)
+            fb.fill_rect(0, 0, T.RIGHT, TOP, 0)
+            fb.fill_rect(0, END, T.RIGHT, T.H - END, 0)
         h = self._head
         e = 1000 if h is None else M.ease_out(M.progress(now, h[0], M.FAST))
         new = tr(self._title())
@@ -314,7 +316,8 @@ class SettingsScreen(Screen):
             Wg.scrollbar(fb, px, ROWS * ROW_H, len(ITEMS) * ROW_H)
 
     def _lens(self, fb, now, px):
-        """The pill and everything inverted inside it, clipped to its edges."""
+        """The pill and everything inverted inside it, clipped to its edges. The pill has its
+        own small frame: columns in there count from PILL_X."""
         w = self._pill_w(now)
         if w <= 0:
             return
@@ -337,27 +340,29 @@ class SettingsScreen(Screen):
                 if ry >= ROW_H:
                     break
                 if ry > -ROW_H:
-                    self._row(pf, i, ry, 0)
+                    self._row(pf, i, ry, 0, PILL_X)
                 i += 1
-        fb.blit(pf, 0, y)
+        fb.blit(pf, PILL_X, y)
 
     def _current(self, fb, y, now):
         key = ITEMS[self.sel][1]
         if self.mode == EDIT:
             self._edit(fb, key, self.app.settings.get(key), y, now, True)
         else:
-            self._row(fb, self.sel, y, 0)
+            self._row(fb, self.sel, y, 0, PILL_X)
 
-    def _row(self, fb, i, y, ink):
+    def _row(self, fb, i, y, ink, x0=0):
+        """One line of the list; x0 = the screen column of the frame's left edge."""
         _, key, kind, _ = ITEMS[i]
-        T.M.draw(fb, label(ITEMS[i]), PAD, y + 2, ink)
+        right = VAL_X - x0
+        T.M.draw(fb, label(ITEMS[i]), LAB_X - x0, y + 2, ink)
         if kind == "act":
             w, h = icons.size("chev")
-            icons.draw(fb, "chev", VAL_X - w, y + 4, ink)
+            icons.draw(fb, "chev", right - w, y + 4, ink)
         elif key == "bright":
-            self._levels(fb, self.app.settings.get(key), VAL_X - LEV_W, y + 4, ink)
+            self._levels(fb, self.app.settings.get(key), right - LEV_W, y + 4, ink)
         else:
-            T.M.draw(fb, fmt(key, self.app.settings.get(key)), VAL_X, y + 2, ink, RIGHT)
+            T.M.draw(fb, fmt(key, self.app.settings.get(key)), right, y + 2, ink, RIGHT)
 
     def _edit(self, fb, key, v, y, now, live):
         if key == "bright":
@@ -366,7 +371,7 @@ class SettingsScreen(Screen):
                 lev = None
             self._levels(fb, v, (PILL_W - LEV_W) // 2, y + 4, 0, lev, now)
         else:
-            T.M.draw(fb, fmt_long(key, v), T.CX, y + 2, 0, CENTER)
+            T.M.draw(fb, fmt_long(key, v), PILL_W // 2, y + 2, 0, CENTER)
 
     def _levels(self, fb, v, x0, y, ink, lev=None, now=0):
         """Four cells, lit up to level v. While `lev` (t0, old level) runs, the cells that

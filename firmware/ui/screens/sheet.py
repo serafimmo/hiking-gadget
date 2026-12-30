@@ -1,6 +1,7 @@
 # Base class of the modal overlays and the sheet they slide in on (app.py drives it): up over
 # the screen when one opens, back down when it closes. Time based, lands on the design frame.
 from ui import motion as M
+from ui import theme as T
 from ui.screens.base import Screen
 
 # app.trans kinds besides the page slide (+1 / -1): an overlay sheet coming or going
@@ -45,11 +46,11 @@ def sheet_done(now, tr):
 def draw_sheet(fb, under, sheet, y):
     """The screen stays where it is; the overlay is opaque and covers it from row y down.
     Black on black has no edge, so the sheet carries one: a 1 px line with a dark row above
-    (across the content, the rail keeps its hints), else the two texts would run together."""
+    across the whole glass, else the two texts would run together."""
     fb.blit(under, 0, 0)
     fb.blit(sheet, 0, y)
-    fb.fill_rect(0, y - 2, 120, 1, 0)
-    fb.fill_rect(0, y - 1, 120, 1, 1)
+    fb.fill_rect(0, y - 2, T.W, 2, 0)
+    fb.fill_rect(T.LEFT, y - 1, T.WIDE - T.LEFT, 1, 1)
 
 
 # The app's two scratch frames (the page slide uses them too): _fb_old holds the screen

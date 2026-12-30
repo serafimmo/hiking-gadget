@@ -3,6 +3,7 @@ and the honest verdict of a calibration."""
 import math
 
 import framebuf
+import grid
 import pytest
 
 import render
@@ -223,8 +224,7 @@ def test_dial_animations_land_on_the_resting_frame(a, lock, last):
     assert films[-1] == end and films[0] != end and len(set(films)) >= 4
     assert s.interval(now + M.BASE) == 33
     for f in films:
-        assert not [y for y in range(64) if get_pixel(f, 120, y)]
-        assert not [x for x in range(128) if get_pixel(f, x, 63)]
+        assert not grid.problems(f)
 
 
 def test_index_glides_the_short_way_and_never_lags(a):

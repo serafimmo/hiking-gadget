@@ -4,6 +4,7 @@ import os
 import pytest
 
 import app as appmod
+from core import buttons as B
 from core import power as P
 from fakehal import DeepSleep, FakeHal
 from services import history as H
@@ -207,3 +208,96 @@ def test_turning_off_saves(tmp_path):
         a.power_down(a.mono(), manual=True)
     assert History(path(tmp_path), a.mono()).get(TEMP, 0) == 234
     assert H.SIZE == os.path.getsize(path(tmp_path))
+
+
+# --- deep sleep: a wake-up for every slot -----------------------------------------------------------
+def nap(a, limit=60 * 60000):
+    """Run until the app goes into deep sleep; how it wants to be woken."""
+    with pytest.raises(DeepSleep) as e:
+        run(a, limit)
+    return e.value
+
+
+def quiet_boot(tmp_path, hal):
+    """main.py after a timer wake-up."""
+    return appmod.App(hal, root=str(tmp_path) + "/", quiet=True)
+
+
+def test_deep_sleep_wakes_in_the_dark_for_every_slot(tmp_path):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    e = nap(a)
+    first, frames = a.history.last, hal.frames
+    for i in range(12):
+        assert e.keys and 0 < e.ms <= SLOT_MS + 1000
+        hal.advance(e.ms)
+        hal.climate.t_mc = 20000 + 100 * i
+        reads, t = hal.climate.reads, hal.t
+        a = quiet_boot(tmp_path, hal)
+        e = nap(a)
+        assert hal.t - t <= 1000 and hal.climate.reads == reads + 1     # one reading, asleep at once
+    assert hal.frames == frames and not hal.disp and not a.mag_ok * a._mag_on
+    b, _ = make(tmp_path, hal)                                          # a key: the graph is whole
+    run(b, 1000)
+    got = [b.history.get(TEMP, s) for s in range(first, b.history.last + 1)]
+    assert None not in got and len(got) >= 13
+
+
+@pytest.mark.parametrize("case", ("off", "low", "no sensor"))
+def test_no_wake_ups_when_there_is_nothing_to_gain(tmp_path, case):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    if case == "no sensor":
+        a.climate.sensor = None
+    elif case == "low":
+        a.battery.low_count = 1                 # an empty battery is kept for the user
+    with pytest.raises(DeepSleep) as e:
+        a.power_down(a.mono(), manual=case == "off")
+    assert e.value.ms is None and e.value.keys
+
+
+def test_quiet_wake_stops_at_a_low_battery(tmp_path):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    hal.advance(nap(a).ms)
+    hal.mv = 3300
+    e = nap(quiet_boot(tmp_path, hal))
+    assert e.ms is None and e.keys
+
+
+def test_timer_rings_after_quiet_wakes(tmp_path):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    a.timer.idx = 5                             # 60 min, deep sleep comes after 30
+    a.timer.start(a.mono())
+    end = a.timer.deadline()
+    for _ in range(10):
+        try:
+            run(a, end - a.mono() + 500)
+            break
+        except DeepSleep as e:
+            hal.advance(e.ms)
+            a = quiet_boot(tmp_path, hal)
+    assert a.timer.ringing(a.mono()) and hal.disp and abs(a.mono() - end - 500) <= 60
+
+
+def test_key_during_a_quiet_wake_lights_the_screen(tmp_path):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    hal.advance(nap(a).ms)
+    a = quiet_boot(tmp_path, hal)
+    hal.press(B.OK)
+    run(a, 500)
+    assert hal.disp and a.power.state == P.ON and a.screens[0].view == 0
+
+
+def test_learned_drift_is_applied_over_deep_sleep(tmp_path):
+    a, hal = make(tmp_path)
+    run(a, 1000)
+    a.clock.ppm = 1000                          # the RTC runs fast by 3.6 s an hour
+    nap(a)
+    w = hal.wall
+    hal.advance(10 * 3600000)
+    b, _ = make(tmp_path, hal)
+    run(b, 1000)
+    assert abs(w + 10 * 3600000 - hal.wall - 36000) <= 1500

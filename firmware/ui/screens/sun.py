@@ -16,14 +16,14 @@ from ui.screens.base import Screen
 
 PUSH = 128                  # the moon sits a screen to the right: the headers never touch
 HY = 51                     # horizon row
-RX, RY = 55, 39             # half axes of the day arc: its top is row 12, its feet leave room
-                            # for the sun inside x 1..118
+RX, RY = 52, 39             # half axes of the day arc: its top is row 12, its feet keep the low
+                            # sun 6 px clear of the moon hint in the rail
 FOOT = T.CX - 1 - RX        # first column of the arc
 MIRROR = T.LEFT + T.RIGHT - 1       # x of the mirrored column: the content has an even width
 SUN_R = 3
 NIGHT_Y = 57                # the sun under the horizon, between the two times
 NIGHT_X = 27                # its travel to each side of the centre
-VALUE_Y = 24                # 24 px digits: rows 24..47, 3 blank rows above the horizon
+VALUE_Y = 25                # 24 px digits: rows 25..48, 2 blank rows above the horizon
 POLAR_HY = 58               # polar day: horizon, and the path that never reaches it
 POLAR_Y, POLAR_DY = 17, 5
 TICK_MS = 2000              # a minute change is a tick only if the page was waiting for it
@@ -31,7 +31,7 @@ TICK_MS = 2000              # a minute change is a tick only if the page was wai
 MOON_X, MOON_Y, MOON_R = 25, 37, 24     # x 1..49, rows 13..61: down to the text baseline
 LIMB_DOTS = 24              # along the dark half of the limb, about 3 px apart
 NEW_COS = 16025             # cos(12 degrees) * 16384: a new moon, see services/sun.py
-COL_X = 57                  # text column next to the moon
+COL_X = 55                  # text column next to the moon
 
 DAY, NIGHT, POLAR_DAY, POLAR_NIGHT = range(4)
 
@@ -294,7 +294,7 @@ class SunScreen(Screen):
             return
         sy = 0
         for x in range(T.LEFT, T.RIGHT):        # midnight, noon, midnight: up and down once
-            y = POLAR_Y + ((POLAR_DY * gfx.cos16((x - T.LEFT) * 5760 // 117) + 8192) >> 14)
+            y = POLAR_Y + ((POLAR_DY * gfx.cos16((x - T.LEFT) * 5760 // (T.RIGHT - T.LEFT - 1)) + 8192) >> 14)
             if x <= sx or x % 3 == 0:
                 fb.pixel(x + ox, y, 1)
             if x == sx:

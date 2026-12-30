@@ -68,9 +68,10 @@ class Runner:
         if self.asleep is not None:
             wake_timer = self.asleep.ms is not None and hal.t >= self._slept_at + self.asleep.ms
             if (hal.keymask and self.asleep.keys) or wake_timer:
-                self.app = appmod.App(hal, self.root)    # reboot from RTC memory
+                quiet = wake_timer and not hal.keymask
+                self.app = appmod.App(hal, self.root, quiet)     # reboot from RTC memory
                 self.asleep = None
-                hal.disp = True
+                hal.disp = not quiet
             return False
         if hal.t >= hal.wake_at or hal.keymask != self._mask or hal.inq:
             self._mask = hal.keymask

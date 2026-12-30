@@ -87,12 +87,12 @@ class Calibrate(Overlay):
             T.M.draw(fb, tr("cal_level" if g == GOOD else "cal_more"),
                      T.CX, 26 - 1 + PUSH - u, 1, CENTER)
         if 0 < u < PUSH:                                # clip the push to its band
-            fb.fill_rect(0, 0, 120, T.HEADER_H, 0)
-            fb.fill_rect(0, 39, 120, 25, 0)
+            fb.fill_rect(0, 0, T.RIGHT, T.HEADER_H, 0)
+            fb.fill_rect(0, 39, T.RIGHT, 25, 0)
         Wg.header(fb, tr("calibration"))
         T.S.draw(fb, "%d%%" % p, T.RIGHT, T.TOP, 1, RIGHT)
         for i, name in enumerate(("X", "Y", "Z")):
             y = T.BOTTOM - T.S_UP - (2 - i) * 8                         # caps 40.., 48.., 56..61
             T.S.draw(fb, name, T.LEFT, y)
             a, b, t0 = self.bars[i]
-            gfx.bar(fb, 9, y + 2, 110, 2, M.tween(now, t0, M.FAST, a, b))  # middle cap rows
+            gfx.bar(fb, 9, y + 2, T.RIGHT - 9, 2, M.tween(now, t0, M.FAST, a, b))  # middle cap rows

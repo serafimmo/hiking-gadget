@@ -16,6 +16,7 @@ import pytest
 import app as appmod
 import mpy_board as mb
 from fakehal import FakeHal
+from services.history import SLOT_MS, TEMP, History
 from ui.screens import overlays
 
 # The packages too: `from hal import sleep` would otherwise reuse the previous test's module.
@@ -354,10 +355,31 @@ def test_switched_off_held_hash_turns_it_on(dev):
 
 def test_timer_wake_passes_through_while_switched_off(dev):
     b = dev.board
-    b.rtc_mem = json.dumps({"off": True, "m": 0, "w": b.wall}).encode()
+    a = appmod.App(make_hal(dev), dev.root)
+    a.timer.start(a.mono())
+    a.off = True
+    a.persist()
+    b.wall += a.timer.remaining(a.mono())
     b.reset_cause, b.wake_reason = 4, 4         # deep-sleep reset, timer
     run_main(dev, stop_after=500)
-    assert b.oled.lit
+    assert b.oled.lit                           # the alarm
+
+
+def test_timer_wake_takes_a_climate_sample_in_the_dark(dev):
+    b = dev.board
+    with pytest.raises(mb.DeepSleepCalled) as e:
+        run_main(dev, stop_after=3 * 3600000)
+    b.oled = b.buses[0][0x3C] = mb.FakeOled()   # as after a power-up: dark, nothing sent
+    b.wall += e.value.ms
+    b.reset_cause, b.wake_reason = 4, 4
+    t = b.t
+    with pytest.raises(mb.DeepSleepCalled) as e:
+        run_main(dev, stop_after=60000)
+    assert b.t - t < 1000 and not b.oled.lit and b.oled.data_bytes == 0
+    assert e.value.armed == ALL_KEYS and 0 < e.value.ms <= 601000
+    d = json.loads(b.rtc_mem)
+    h = History(dev.root + "climate.bin", d["m"])
+    assert h.last == d["m"] // SLOT_MS and h.get(TEMP, h.last) is not None
 
 
 def test_crash_is_logged_retried_then_given_up(dev, monkeypatch):
@@ -388,7 +410,7 @@ def test_idle_gadget_light_sleeps_then_deep_sleeps(dev):
     with pytest.raises(mb.DeepSleepCalled) as e:
         run_main(dev, stop_after=3 * 3600000)
     assert 30 * 60000 <= b.t <= 31 * 60000      # screen off at 20 s, deep sleep 30 min later
-    assert e.value.armed == ALL_KEYS and e.value.ms is None
+    assert e.value.armed == ALL_KEYS and 0 < e.value.ms <= 601000    # the next climate slot
     assert len(b.lightsleeps) < 200             # sleeps until the next event, no polling
     assert json.loads(b.rtc_mem)["m"] > 0       # state saved for the wake-up
 

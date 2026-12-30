@@ -6,26 +6,29 @@ from ui.i18n import tr
 W = 128
 H = 64
 
-# Grid. Content lives in x 1..118 (x 0 and 119..121 stay dark as a gutter), the rail
-# x 122..127 holds the key hints and the page indicator. The two compass hints are 7 px wide
-# (the calibration infinity needs a middle column for its crossing, the lock matches it):
-# only they reach x 121, the gutter there is still 2 px (119..120). Vertically the first cap row is
-# y 1 and the last one y 61: headers sit on TOP, bottom rows end on BOTTOM, and big
-# numbers are centred in what is left between them.
+# Grid. One dark column at both edges of the glass (x 0 and 127). Content lives in x 1..116,
+# x 117..120 is the gutter (less, and a value reads together with the hint next to it), the rail
+# x 121..126 holds the key hints and the page indicator, all on one axis, x 123. The two compass
+# hints are 7 px wide (the calibration infinity needs a middle column for its crossing, the lock
+# matches it): only they reach x 120.
+# A picture without hints (the clock, splash, message cards) owns the whole width, x 1..126,
+# and is centred on the glass. Vertically the first cap row is y 1 and the last one y 61:
+# headers sit on TOP, bottom rows end on BOTTOM, big numbers are centred in between.
 LEFT = 1            # left edge of text and icons
-RIGHT = 119         # x for right-aligned text (ink ends at 118)
-CX = 60             # centre of the content area
+RIGHT = 117         # x for right-aligned text (ink ends at 116)
+CX = 59             # centre of the content area
+WIDE = 127          # the same two for a picture without hints: ink ends at 126
+WIDE_CX = 64
 TOP = 1             # first cap row (header text drawn at y = TOP)
 BOTTOM = 61         # last cap row of a bottom line
-RAIL = 122
+RAIL = 121          # first column of the rail
+RAIL_CX = 123       # its axis
 HEADER_H = 9        # header band: caps 1..6, descenders to 7, one blank row
 
 # Key hint icons sit next to the physical keys (# and * are the lower two on the module)
 HINT_OK_Y = 41
 HINT_BACK_Y = 55
-HINT_X = 122
-HOLD_X = 123        # "hold for more": dots at x 123, 125, 127, two blank rows above the 7-row slot
-HOLD_DY = -3
+HOLD_DY = -3        # "hold for more": three dots, two blank rows above the icon
 
 S = Font(f5x7)        # small caps labels: caps rows y..y+5
 M = Font(f6x10)       # running text: caps rows y+1..y+7

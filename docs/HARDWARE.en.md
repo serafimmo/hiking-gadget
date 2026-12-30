@@ -59,6 +59,7 @@ Measure in series with the cell; readings over USB are wrong.
 | Screen on, compass | +1-2 mA for the magnetometer | |
 | Screen off, light sleep | 0.3-2 mA | |
 | Deep sleep | 10-150 uA (board, 21 uA divider, OLED asleep) | |
+| Climate samples in deep sleep | +0.05-0.2 mA on average (calculated: 144 wake-ups a day, 1-2 s at 30-60 mA) | |
 
 Goals: 10 h or more with the screen on, 2 weeks or more in standby, months when off.
 

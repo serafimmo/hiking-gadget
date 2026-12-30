@@ -2,7 +2,9 @@
 their resting frame (the same as with motion disabled), on time, with interval() back to the
 idle value; keys during an animation act at once; mid-animation frames keep the grid rules
 (gutter, rail, row 63) and the timer digits never move."""
+import grid
 import pytest
+from grid import lit
 
 import render
 from core import buttons as B
@@ -13,15 +15,6 @@ from ui import motion as M
 from ui import theme as T
 from ui.screens import stopwatch as SW
 from ui.screens import timer as TM
-
-RAIL_ROWS = set(range(2, 38)) | set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) \
-    | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7)) \
-    | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
-
-
-def lit(buf, xs, ys):
-    return [(x, y) for x in xs for y in ys if get_pixel(buf, x, y)]
-
 
 def run(a, ms):
     end = a.hal.t + ms
@@ -72,11 +65,9 @@ def at_rest(a):
     assert live == bytes(a.buf)
 
 
-def check_grid(frames):
+def check_grid(frames, wide=False):
     for t, buf in frames:
-        assert not lit(buf, (0, 120, 121), range(64)), t
-        assert not lit(buf, range(128), (63,)), t
-        assert not [p for p in lit(buf, range(T.RAIL, 128), range(64)) if p[1] not in RAIL_ROWS], t
+        assert not grid.problems(buf, wide), t
 
 
 def moving(frames, a_buf, b_buf):
@@ -89,6 +80,12 @@ def app(tmp_path):
 
 
 # --- home --------------------------------------------------------------------------------------
+def check_push(frames):
+    """The clock and the next view pass by as two whole screens, a dark strip between them."""
+    for t, buf in frames:
+        assert not lit(buf, range(128), (63,)), t
+
+
 def test_detail_push_and_back(app):
     a = app
     settle(a, 0)
@@ -99,14 +96,14 @@ def test_detail_push_and_back(app):
     t0 = home._push[0]
     assert home.interval(t0 + M.BASE - 1) == M.FRAME_MS
     frames = capture(a, M.BASE + 40)
-    check_grid(frames)
+    check_push(frames)
     assert len(moving(frames, main, frames[-1][1])) >= 5
     assert home.interval(a.mono()) == 0               # redrawn only when its data changes
     at_rest(a)
     a.hal.press(B.BACK)                               # '*' brings the clock back
     until(a, lambda: not home.detail)
     frames = capture(a, M.BASE + 40)
-    check_grid(frames)
+    check_push(frames)
     at_rest(a)
 
 
@@ -133,7 +130,7 @@ def test_minute_rolls_only_the_changed_digits(tmp_path):
     settle(a, 0)
     before = bytes(a.buf)
     frames = capture(a, 1200)
-    check_grid(frames)
+    check_grid(frames, wide=True)
     after = frames[-1][1]
     mid = moving(frames, before, after)
     assert len(mid) >= 4
@@ -169,11 +166,11 @@ def test_lap_shifts_the_rows_under_a_fixed_rule(app):
     until(a, lambda: sw.laps == 4)                    # acts on the release: a hold lists the laps
     scr = a.screens[1]
     assert scr._shift is not None and scr.interval(scr._shift + M.FAST - 1) == M.FRAME_MS
-    rule = [(x, SW.SEP_Y) for x in range(T.LEFT, 119, 2)]
+    rule = [(x, SW.SEP_Y) for x in range(T.LEFT, T.RIGHT, 2)]
     frames = capture(a, M.FAST + 30)
     check_grid(frames)
     for _, buf in frames:
-        assert lit(buf, range(T.LEFT, 119), (SW.SEP_Y,)) == rule
+        assert lit(buf, range(T.LEFT, T.RIGHT), (SW.SEP_Y,)) == rule
         assert not lit(buf, range(0, 120), range(SW.SEP_Y - 5, SW.SEP_Y))   # clipped at the rule
     assert scr.interval(a.mono()) == 47
     at_rest(a)

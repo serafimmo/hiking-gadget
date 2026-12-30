@@ -12,7 +12,7 @@ A pocket gadget for hikes on an ESP32-S3: clock, a day of weather history, stopw
 
 ## What it does
 
-- **Clock.** Time, date, temperature, humidity, dew point. Then 24-hour graphs of temperature and humidity with the day's high and low.
+- **Clock.** Time, date, temperature, humidity, dew point. Then 24-hour graphs of temperature and humidity with the day's high and low: it takes a reading every 10 minutes, even while it sleeps.
 - **Stopwatch.** Laps, and a list of all laps with the fastest and slowest marked. Runs in the background and survives sleep.
 - **Timer.** 1, 3, 5, 10, 30, 60 minutes and your own time up to 9 h 59 min, "+1 minute" on the go. Rings on any screen and wakes the gadget from sleep.
 - **Compass.** The card turns like a real one. Lock your bearing or dial one in from a map; the sun is marked on the rim.

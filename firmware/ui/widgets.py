@@ -6,9 +6,10 @@ from ui import gfx, icons
 from ui import theme as T
 from ui.font import CENTER
 
-RAIL_X = 125            # centre column of the rail indicators (page dots, scrollbar)
+RAIL_X = T.RAIL_CX
 RAIL_TOP = 2
-RAIL_H = 36             # rows 2..37, the hints start at 41
+RAIL_H = 36             # the scrollbar: rows 2..37, the hints start at 41
+DOTS_TOP = 10           # the page dots start under the battery of the clock page
 
 
 def header(fb, title, status=None, x=T.LEFT):
@@ -67,21 +68,27 @@ def step_hints(fb):
     (the key column continues the 14 px pitch of the '#' and '*' hints upwards)."""
     for name, cy in (("up", T.HINT_OK_Y + 3 - 28), ("down", T.HINT_OK_Y + 3 - 14)):
         w, h = icons.size(name)
-        icons.draw(fb, name, 128 - w, cy - h // 2)
+        icons.draw(fb, name, rail_x(w), cy - h // 2)
 
 
-def hints(fb, ok=None, back=None, holds=(False, False)):
+def rail_x(w):
+    """Left column of a mark w px wide on the rail's axis (an even one leans to the edge)."""
+    return RAIL_X - (w - 1) // 2
+
+
+def hints(fb, ok=None, back=None, holds=(False, False), ox=0):
     """Icons next to the '#' and '*' keys (right edge, lower half). Three dots over an icon
-    mean "hold the key for more"."""
+    mean "hold the key for more". ox: a page pushing in sideways brings its hints along."""
     for name, y, more in ((ok, T.HINT_OK_Y, holds[0]), (back, T.HINT_BACK_Y, holds[1])):
         if name:
             w, h = icons.size(name)
-            icons.draw(fb, name, 128 - w, y + (7 - h) // 2)
+            y += (7 - h) // 2
+            icons.draw(fb, name, rail_x(w) + ox, y)
         if more:
-            gfx.dots_h(fb, T.HOLD_X, y + T.HOLD_DY, 5, 2)
+            gfx.dots_h(fb, RAIL_X - 2 + ox, y + T.HOLD_DY, 5, 2)
 
 
-def page_dots(fb, idx, n, y0=RAIL_TOP):
+def page_dots(fb, idx, n, y0=DOTS_TOP):
     """Vertical page indicator in the right rail: dots, current one as a 3x5 pill,
     3 blank rows between all marks (also above and below the pill)."""
     y = y0

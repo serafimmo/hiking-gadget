@@ -1,6 +1,7 @@
 """Motion at the system level: overlay sheets, the contrast ramp, splash, power off, the
 calibration bars. Every animation lands exactly on its designed (motion-disabled) frame,
 ends on time, hands the loop back to its idle pace, and never holds up a key."""
+import grid
 import pytest
 
 import app as appmod
@@ -72,10 +73,9 @@ def open_from_settings(a, name):
     return s
 
 
-def assert_gutter_dark(frames, what):
-    for t, buf in frames:
-        assert not any(lit(buf, x, y) for x in (120, 121) for y in range(64)), (what, t)
-        assert not any(lit(buf, x, 63) for x in range(128)), (what, t)
+def assert_edges_dark(frames, what):
+    for t, buf in frames:                        # hints and cards move across the gutter
+        assert not grid.problems(buf, wide=True), (what, t)
 
 
 # --- overlay sheets --------------------------------------------------------------------------
@@ -109,7 +109,7 @@ def test_sheet_slides_up_over_the_screen_and_back_down(tmp_path):
     mid = [b for t, b in frames if b != under and b != frames[-1][1]]
     assert len(mid) >= 4                         # really moved, frame by frame
     assert all(b[:128] == under[:128] for b in mid[:2])   # the screen stays put under the sheet
-    assert_gutter_dark(frames, "in")
+    assert_edges_dark(frames, "in")
     sheet = frames[-1][1]
     frames = []
     a.hal.press(B.BACK, hold=40)
@@ -117,7 +117,7 @@ def test_sheet_slides_up_over_the_screen_and_back_down(tmp_path):
     assert a.overlay is None and a.trans is None
     assert frames[-1][1] == at_rest(a) and frames[-1][1] != sheet
     assert len(frames) >= 4
-    assert_gutter_dark(frames, "out")
+    assert_edges_dark(frames, "out")
 
 
 def test_close_during_slide_in_turns_the_sheet_back_from_where_it_is(tmp_path):
@@ -183,7 +183,7 @@ def test_page_slide_frames_keep_the_gutter_dark(tmp_path):
     a.hal.press(B.DOWN, hold=40)
     run(a, appmod.TRANS_MS + 3 * M.FRAME_MS, frames)
     assert a.trans is None and len(frames) >= 5
-    assert_gutter_dark(frames, "page slide")
+    assert_edges_dark(frames, "page slide")
 
 
 # --- contrast ------------------------------------------------------------------------------
@@ -283,7 +283,7 @@ def test_splash_intro_rises_and_lands_on_the_designed_picture(tmp_path):
     assert all(y >= z for y, z in zip(tops, tops[1:]))   # the picture only rises
     assert len(set(b for _, b in frames)) >= 8
     assert frames[-1][1] == at_rest(a)
-    assert_gutter_dark(frames, "splash")
+    assert_edges_dark(frames, "splash")
     run(a, O.Splash.MS)
     assert a.overlay is None
 
@@ -303,7 +303,7 @@ def test_power_off_collapses_then_powers_down(tmp_path):
     assert M.SLOW <= took <= M.SLOW + 3 * M.FRAME_MS     # played the collapse, then slept
     ink = [sum(bin(v).count("1") for v in b) for t, b in frames if t >= t_press]
     assert len(ink) >= 6 and ink[-1] <= 1
-    assert_gutter_dark(frames, "power off")
+    assert_edges_dark(frames, "power off")
 
 
 def test_power_off_cancel_and_impatient_key(tmp_path):
@@ -365,7 +365,7 @@ def test_calibration_done_arrives_once_and_lands_on_the_resting_frame(tmp_path):
     assert len(set(b for _, b in frames)) >= 4   # the push really moves
     a.render(a.mono())
     assert bytes(a.buf) == at_rest(a)
-    assert_gutter_dark(frames, "calibration")
+    assert_edges_dark(frames, "calibration")
 
 
 def test_message_icon_draws_itself_after_the_card_lands(tmp_path):

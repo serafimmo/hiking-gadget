@@ -37,7 +37,7 @@ def blank():
     return framebuf.FrameBuffer(bytearray(128 * 8), 128, 64, framebuf.MONO_VLSB)
 
 
-def lit_cols(buf, ys, x0=0, x1=119):
+def lit_cols(buf, ys, x0=0, x1=T.RIGHT):
     return [x for x in range(x0, x1 + 1) if any(get_pixel(buf, x, y) for y in ys)]
 
 
@@ -102,8 +102,8 @@ def test_edit_value_fits_inside_pill_with_padding(app):
         for v in values_for(key):
             buf = show(app, i, S.EDIT, first=i, value=v)
             y = S.TOP
-            dark = [x for x in range(120) if any(not get_pixel(buf, x, yy)
-                                                 for yy in range(y + 2, y + 11))]
+            dark = [x for x in range(S.PILL_W) if any(not get_pixel(buf, S.PILL_X + x, yy)
+                                                      for yy in range(y + 2, y + 11))]
             assert dark, (key, v)
             assert min(dark) >= S.PAD, (key, v, min(dark))
             assert max(dark) <= S.PILL_W - 1 - S.PAD, (key, v, max(dark))
@@ -159,4 +159,4 @@ def test_edit_has_no_side_arrows(app):
     buf = show(app, i, S.EDIT, first=i, value=0)
     # the value "0.0°" is centred; the pill's outer PAD px on both sides stay solid
     for x in list(range(0, S.PAD)) + list(range(S.PILL_W - S.PAD, S.PILL_W)):
-        assert all(get_pixel(buf, x, y) for y in range(S.TOP + 4, S.TOP + 9)), x
+        assert all(get_pixel(buf, S.PILL_X + x, y) for y in range(S.TOP + 4, S.TOP + 9)), x

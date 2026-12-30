@@ -51,7 +51,7 @@ def test_info_draws_six_rows_to_row_61(tmp_path):
     assert max(ys) <= 62 and 63 not in ys        # caps end on 61, descenders on 62
     for k in range(6):                       # every row has ink in its caps band
         top = 11 + 9 * k
-        assert any(lit(buf, x, top + 2) for x in range(1, 119)), k
+        assert any(lit(buf, x, top + 2) for x in range(T.LEFT, T.RIGHT)), k
 
 
 def test_info_row_limit_is_enforced(tmp_path):

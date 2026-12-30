@@ -24,6 +24,12 @@ class Power:
         self.last_input = now
         self.off_since = None
 
+    def stay_off(self, now, timeout_s, deep_min):
+        """Woken from deep sleep only for a moment: dark, and due for deep sleep again."""
+        self.state = OFF
+        self.last_input = now - timeout_s * 1000
+        self.off_since = now - deep_min * 60000
+
     def activity(self, now):
         """A key or event that should light the screen. Returns True if it was dark."""
         self.last_input = now

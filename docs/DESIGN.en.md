@@ -9,11 +9,14 @@ One source of truth for every screen. The pictures are drawn by the code that ru
 - OLED 128x64, 1 bit, white. Integer drawing on `framebuf` only.
 - The keys are in a column to the right of the panel: up, down, `#`, `*`. So the carousel is vertical (down = next page, wraps around), and hints for `#` and `*` sit at the right edge next to the keys.
 - Constants are in `firmware/ui/theme.py`; `tests/test_layout.py` checks them on every state in both languages:
-  - content x 1..118, first cap row 1, last cap row 61. Row 63 and columns 120..121 are always dark;
+  - one dark column at both edges of the glass (x 0 and 127), nothing is pressed against the bezel;
+  - content x 1..116, then a dark gutter x 117..120: with less, a value reads together with the hint beside it;
+  - a picture without hints (the clock, splash, message cards) takes the whole width, x 1..126, centred on the glass;
+  - first cap row 1, last cap row 61, row 63 always dark;
   - header caps on rows 1..6, bottom line ends on row 61, level with the `*` hint;
   - large digits stand exactly halfway between header and bottom line, and stay in place in every state of a page;
   - icons stand on the baseline of the text beside them.
-- Right rail, x 122..127: page dots or a scrollbar on rows 2..37, `#` hint at y 41, `*` hint at y 55. Three dots over a hint: hold the key for more.
+- Right rail, x 121..126, everything on the axis x 123: a scrollbar on rows 2..37 or page dots from row 10, `#` hint at y 41, `*` hint at y 55. Three dots over a hint: hold the key for more (not drawn while the page dots show).
 - Black background, only meaning is lit. On an OLED that also saves power.
 
 ## Fonts
@@ -67,7 +70,7 @@ The first press on a dark screen only wakes it.
 ## Pages of 3.0
 
 - **Clock views.** The clock itself does not change and shows no hints. `#` goes on: details, temperature of the day, humidity of the day. Waking up always opens the clock.
-- **Graph.** On the left the name, the current value large, the high ▲ and the low ▼. On the right a 24-hour line ending in a small square, "now"; the same triangles sit at the extremes, dotted lines mark 00, 06, 12 and 18 o'clock. The scale is never narrower than 4° or 20 %, so a flat day looks flat. Missing data is a break in the line.
+- **Graph.** The name and "24 hours" on top. On the left the current value large, the high ▲ and the low ▼. On the right a 24-hour line ending in a small square, "now"; the same triangles sit at the extremes, dotted lines mark 00, 06, 12 and 18 o'clock. The scale is never narrower than 4° or 20 %, so a flat day looks flat. Missing data is a break in the line. In deep sleep the gadget wakes every 10 minutes with the screen dark, takes a sample and sleeps on; it does not when it was switched off, the battery is below 3.40 V or there is no sensor.
 - **Laps.** The running lap on top, the fastest and slowest named in words, the total in the header. After 30 laps the older ones are summed in one row ("1-12"), so the numbers still add up.
 - **Own timer duration.** A seventh slot behind a dotted rule. While editing, the minutes slide as a scale under a fixed mark and the header shows when the timer will end. A held arrow steps by 1, then 5, then 15 minutes.
 - **Alarm.** Which timer and how long ago: "5 min timer", "+00:42". The "+1" hint is readable in both phases of the flashing.

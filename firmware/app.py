@@ -44,7 +44,9 @@ REBASE_MS = 3600000
 
 
 class App:
-    def __init__(self, hal, root="/"):
+    def __init__(self, hal, root="/", quiet=False):
+        """quiet: woken from deep sleep by its timer, for a climate sample or a timer about to
+        end. The screen stays dark; the first step() samples and goes back to sleep."""
         self.hal = hal
         self.version = VERSION
         self.buf = bytearray(1024)
@@ -81,9 +83,13 @@ class App:
         base = rtcstate.load(self, PAGES)
         if base is not None:
             self._mbase = base
+            self.clock.correct_drift()
         self.history = History(root + "climate.bin", base)
         now = self.mono()
         self.power = P.Power(now)
+        if quiet:
+            self.power.stay_off(now, self.settings.get("screen_s"), self.settings.get("deep_min"))
+            self.battery.feed(hal.battery_mv())
         self.screens = [Home(self), StopwatchScreen(self), TimerScreen(self),
                         CompassScreen(self), SunScreen(self), SettingsScreen(self)]
         self.overlay = None
@@ -235,10 +241,11 @@ class App:
         else:
             scr = self.screens[self.idx]
             scr.draw(fb, now)
-            if dots and not scr.captures_nav:       # a list draws its scrollbar there
+            dots = dots and not scr.captures_nav    # a list draws its scrollbar there
+            if dots:
                 widgets.page_dots(fb, self.idx, len(self.screens))
-        ok, back = scr.hints(now)
-        widgets.hints(fb, ok, back, scr.holds(now))
+        ok, back = scr.hints(now)                   # "hold" dots would run on from the page dots
+        widgets.hints(fb, ok, back, (False, False) if dots and scr is not ov else scr.holds(now))
 
     def render(self, now):
         if self._grab:
@@ -254,8 +261,7 @@ class App:
                 off = M.tween(now, tr[0], TRANS_MS, 0, 64) * tr[1]
                 fb.blit(self._fb_old, 0, -off)
                 fb.blit(self._fb_new, 0, 64 * tr[1] - off)
-            fb.fill_rect(120, 0, 2, 64, 0)          # mid-slide too: gutter and row 63 stay dark
-            fb.fill_rect(0, 63, 128, 1, 0)
+            fb.fill_rect(0, 63, 128, 1, 0)          # mid-slide too: row 63 stays dark
             self.next_frame = now + M.FRAME_MS
         else:
             ov = self.overlay
@@ -347,7 +353,8 @@ class App:
         self.power.last_input = now - self.settings.get("screen_s") * 1000
 
     def power_down(self, now, manual=False, cutoff=False):
-        """Deep sleep. Timers keep running (RTC memory + timer wake-up)."""
+        """Deep sleep. Timers keep running (RTC memory + timer wake-up). Unless it was switched
+        off or the battery is empty it wakes for every slot of the climate history."""
         self.off = manual
         self._use_portal(None)
         self.settings.flush()
@@ -359,6 +366,9 @@ class App:
         self.hal.vibrate(False)
         dl = None if cutoff else self.timer.deadline()
         ms = None if dl is None else max(1, dl - now)
+        if self.climate.sensor and not (manual or cutoff or self.battery.low_count):
+            slot = self.history.ms_to_next(now) + 1000
+            ms = slot if ms is None else min(ms, slot)
         self.hal.deep_sleep(ms, keys=not cutoff, hold_ok=manual)
 
     # --- sensors -----------------------------------------------------------------------------

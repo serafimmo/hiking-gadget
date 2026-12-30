@@ -24,6 +24,7 @@ T = {
     "battery": "Battery",
     "g_temp": "TEMPERATURE",
     "g_hum": "HUMIDITY",
+    "g_day": "24 HOURS",
     "g_empty": "No data yet",
     "g_few": "Collecting…",                         # the first hour of the graph
     # --- stopwatch ---

@@ -20,10 +20,10 @@ from ui.screens.base import Screen
 # Slots: six presets, a dotted rule, the own duration. The numbers stand in equal gaps, not in
 # equal cells: seven cells would leave no room for three digits.
 PAD = 3                                     # pill edge to number, both sides
-GAP = 7                                     # between two preset numbers
+GAP = 6                                     # between two preset numbers
 OWN_W = 23                                  # own slot: fits "599" with PAD each side
-OWN_X = T.RIGHT - OWN_W                     # 96..118
-RULE_X = OWN_X - 4                          # 2-3 blank columns to the pills on both sides
+OWN_X = T.RIGHT - OWN_W                     # 94..116
+RULE_X = OWN_X - 5                          # 4 blank columns to the pills on both sides
 PILL_H = 11                                 # 2 blank rows around the 7-row caps
 PILL_Y = T.BOTTOM + 1 - PILL_H              # 51..61
 TIME_Y = T.centre(7, PILL_Y - 2, 24)        # 16 in every state, the digits never jump
@@ -52,7 +52,7 @@ def dur_str(m):
 
 def bar_x(m=60):
     """Left edge of the progress bar: the same for every label up to "60 min", so the bar does
-    not jump; an even x makes the dotted track end on x 118."""
+    not jump; an even x makes the dotted track end on x 116."""
     w = max(T.S.width(tr("n_min") % 60), T.S.width(dur_str(m)))
     return (T.LEFT + w + 7) & ~1
 

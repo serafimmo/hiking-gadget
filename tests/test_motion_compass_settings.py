@@ -3,6 +3,7 @@ resting frame, frames run only while something moves, keys (and autorepeat) act 
 mid-animation frames keep the grid, and the on-course acknowledgement fires once per arrival."""
 import framebuf
 import pytest
+from grid import problems as grid_problems
 
 import app as appmod
 import render
@@ -13,9 +14,6 @@ from ui import motion as M
 from ui import theme as T
 from ui.screens import compass as C
 from ui.screens import settings as S
-
-HINT_ROWS = set(range(T.HINT_OK_Y, T.HINT_OK_Y + 7)) | set(range(T.HINT_BACK_Y, T.HINT_BACK_Y + 7))
-RAIL_ROWS = set(range(2, 38)) | HINT_ROWS | {T.HINT_OK_Y + T.HOLD_DY, T.HINT_BACK_Y + T.HOLD_DY}
 
 
 # --- helpers ---------------------------------------------------------------------------------
@@ -31,15 +29,6 @@ def resting(a, now):
     a.dots_until = 0
     render.resting_render(a, now)
     return bytes(a.buf)
-
-
-def grid_problems(buf):
-    bad = [(x, y) for x in (120, 121) for y in range(64) if get_pixel(buf, x, y)
-           and not (x == 121 and y in HINT_ROWS)]          # the 7 px calibration hint
-    bad += [(x, 63) for x in range(128) if get_pixel(buf, x, 63)]
-    bad += [(x, y) for x in range(T.RAIL, 128) for y in range(64)
-            if get_pixel(buf, x, y) and y not in RAIL_ROWS]
-    return bad
 
 
 def film(a, t0, dur, step=8):
@@ -219,7 +208,7 @@ def test_brightness_cells_fill_from_the_bottom(sa):
     key(sa, EV_DOWN, UP, now + 600)
     assert sa.settings.get("bright") == 2
     buf = shot(sa, now + 600 + 20)               # a sixth in: two rows filled
-    x0 = (S.PILL_W - S.LEV_W) // 2 + 2 * 6        # the third cell, drawn dark in the pill
+    x0 = S.PILL_X + (S.PILL_W - S.LEV_W) // 2 + 2 * 6     # the third cell, drawn dark in the pill
     y = S.TOP + 2 * S.ROW_H + 4
     col = [not get_pixel(buf, x0 + 1, y + r) for r in range(5)]
     assert col[-1] and not col[1], col            # bottom filled, top still open

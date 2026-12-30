@@ -10,7 +10,7 @@
 import framebuf
 
 ART = {
-    # key hints: ink ends on the right edge (x 127) and is centred on the 7-row key slot, so
+    # key hints: centred on the axis of the rail (widgets.rail_x) and on the 7-row key slot, so
     # every hint has an odd height. Tall marks 7 rows, flat line marks (back, ok, close, calib) 5.
     "play": ("#...", "##..", "###.", "####", "###.", "##..", "#..."),
     "pause": ("#..#", "#..#", "#..#", "#..#", "#..#", "#..#", "#..#"),   # the box of play

@@ -16,7 +16,7 @@ from ui.screens.sheet import IN_MS, Overlay
 
 BOX = 62                    # the square: 25 modules of 2 px with a quiet zone of 6
 BOX_X, BOX_Y = 1, 1         # rows 1..62, one dark row above and below
-COL = 67                    # text column x 67..118
+COL = 65                    # text column x 65..116
 STEPS = {P.JOIN: 1, P.OPEN: 2, P.FORM: 3}
 
 

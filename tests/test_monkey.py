@@ -1,19 +1,19 @@
 """Random keys on the whole firmware: every page and card together, with sleep, restarts,
 sensors that drop off and both languages. Nothing may crash, the saved state must fit the RTC
-memory, and a resting picture keeps row 63 and column 120 dark
-(121 belongs to the 7 px wide lock and infinity hints).
+memory, and a resting picture keeps the grid (grid.py; without hints it is a wide one).
 The suite runs a short version. A long one, before a release (about a minute):
 MONKEY_SEEDS=4 MONKEY_KEYS=700; MONKEY_FIRST=M starts at seed M."""
 import os
 import random
 
+import grid
 import pytest
 
 import app as appmod
 import render
 from core import buttons as B
 from fakehal import DeepSleep
-from png import get_pixel
+from ui import motion as M
 from ui.screens import overlays as O
 from ui.screens.torch import Torch
 
@@ -24,12 +24,14 @@ KEYS = (B.UP, B.DOWN, B.OK, B.BACK)
 RTC_BYTES = 2048
 
 
-def reboot(a, root, rnd):
-    """What main.py does after deep sleep: a new app on the same RTC memory and flash."""
+def reboot(a, root, rnd, ms):
+    """What main.py does after deep sleep: a new app on the same RTC memory and flash, woken by
+    a key or, in the dark, by the timer it asked for (ms)."""
     hal = a.hal
-    hal.advance(rnd.choice((5, 60000, 3600000)))
+    quiet = ms is not None and rnd.random() < 0.5
+    hal.advance(ms if quiet else rnd.choice((5, 60000, 3600000)))
     hal.script, hal.keymask = [], 0
-    return appmod.App(hal, root)
+    return appmod.App(hal, root, quiet)
 
 
 def check(a, seen):
@@ -44,12 +46,16 @@ def check(a, seen):
         buf = a.hal.last
     else:
         return                              # something keeps moving: nothing to judge
+    push = a.idx == appmod.HOME and a.screens[appmod.HOME]._push
+    if push and M.active(a.mono(), push[0], M.BASE):
+        return                              # its first frames may look alike
     if a.trans or isinstance(a.overlay, (O.Alarm, Torch)) or not a.hal.disp:
         return
     seen.append(1)
     where = (a.idx, type(a.overlay).__name__)
-    assert not any(get_pixel(buf, x, 63) for x in range(128)), where
-    assert not any(get_pixel(buf, 120, y) for y in range(64)), where
+    hints = (a.overlay or a.screens[a.idx]).hints(a.mono())
+    bad = grid.problems(buf, hints == (None, None))
+    assert not bad, (where, bad[:5])
 
 
 @pytest.mark.parametrize("seed", range(FIRST, FIRST + SEEDS))
@@ -78,9 +84,9 @@ def test_random_keys(tmp_path, seed):
             while a.hal.t < end:
                 a.step()
             check(a, seen)
-        except DeepSleep:
+        except DeepSleep as e:
             a.hal.mv, a.hal.mag.fail = 3900, False
-            a = reboot(a, root, rnd)
+            a = reboot(a, root, rnd, e.ms)
         pages.add(a.idx)
         if a.overlay:
             cards.add(type(a.overlay).__name__)

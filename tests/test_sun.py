@@ -335,7 +335,7 @@ def test_digits_never_touch_the_arc_the_sun_or_the_times(tmp_path, monkeypatch, 
                     if (p[0] + dx, p[1] + dy) in value]
             assert value <= every and not near, (lang, day, lat, k, near[:3])
             assert v.mode != S.DAY or not [p for p in every if S.HY < p[1] < T.BOTTOM - 6]
-            assert all(1 <= x <= 118 and y <= 62 for x, y in every), (day, lat, k)
+            assert all(T.LEFT <= x < T.RIGHT and y <= 62 for x, y in every), (day, lat, k)
 
 
 @pytest.mark.parametrize("lang", ("en", "ru"))
@@ -468,7 +468,7 @@ def test_keys(tmp_path):
     a.hal.advance(60)
     a.render(a.mono())
     mid = bytes(a.buf)
-    assert not any(get_pixel(mid, x, y) for x in (0, 119, 120, 121) for y in range(41))
+    assert not any(get_pixel(mid, x, y) for x in (0, 117, 118, 119, 120, 127) for y in range(41))
     a.hal.advance(M.BASE)
     moon = render.frame(a, appmod.SUN)
     assert len({sun, mid, moon}) == 3

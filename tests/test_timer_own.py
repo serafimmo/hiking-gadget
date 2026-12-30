@@ -158,7 +158,8 @@ def test_row_and_label_fit_any_own_value(app, lang):
     i18n.use(lang)
     try:
         assert TM.BOXES[-1][0] + TM.BOXES[-1][1] == T.RIGHT
-        assert all(x + w < x2 for (x, w), (x2, _) in zip(TM.BOXES, TM.BOXES[1:]))
+        assert all(x + w <= x2 for (x, w), (x2, _) in zip(TM.BOXES, TM.BOXES[1:]))     # no overlap
+        assert TM.BOXES[-2][0] + TM.BOXES[-2][1] + 4 <= TM.RULE_X <= TM.OWN_X - 5
         for m in range(1, tm.OWN_MAX + 1):
             assert T.M.width("%d" % m) <= TM.OWN_W - 2 * TM.PAD
             assert T.LEFT + T.S.width(TM.dur_str(m)) + 4 < TM.bar_x(m) < 80
@@ -195,8 +196,8 @@ def test_added_minute_survives_deep_sleep(app):
     end = a.timer.end
     with pytest.raises(DeepSleep) as e:
         run(a, 60 * MIN)
-    assert e.value.ms == end - a.mono()
-    a.hal.advance(e.value.ms)
+    assert 0 < e.value.ms <= end - a.mono()             # (it wakes for climate samples before)
+    a.hal.advance(end - a.mono())
     b = reboot(a)
     assert b.timer.total == 91 * MIN and b.timer.end == end
     b.step()

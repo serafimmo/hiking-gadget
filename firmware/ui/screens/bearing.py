@@ -12,7 +12,7 @@ from ui import theme as T
 from ui import widgets as Wg
 from ui.i18n import tr
 
-PILL_X, PILL_W = 64, 55         # x 64..118, the width of the panel
+PILL_X, PILL_W = 62, 55         # x 62..116, the width of the panel
 PILL_PAD = 2                    # rows of light above and below the digits
 TITLE_UP = 7                    # the title waits this many rows higher, off the screen
 # Holding a key: 5 repeats by 1 degree, then to the next multiple of 5, then of 10. A half turn

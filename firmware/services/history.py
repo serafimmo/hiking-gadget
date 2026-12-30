@@ -1,6 +1,6 @@
 # Temperature and humidity of the last 24 hours: one sample per 10-minute slot. A slot is a
-# number of the app's mono time, so setting the clock moves nothing. A slot without a reading
-# (deep sleep, no sensor) stays a gap. Temperatures are kept as measured: the offset setting
+# number of the app's mono time, so setting the clock moves nothing. The gadget wakes for every
+# slot, also from deep sleep; one without a reading (switched off, no sensor) stays a gap. Temperatures are kept as measured: the offset setting
 # is added when they are shown, so changing it moves the whole day at once.
 #
 # The ring is also the file image, 3 bytes a sample. It goes to flash only before deep sleep or

@@ -110,7 +110,7 @@ def test_a_flat_day_is_a_flat_line_without_marks(tmp_path):
     S.fill(a, lambda ago: (213 + int(ago * 6 + .5) * 7 % 5 % 3, 480))        # sensor noise
     a.screens[0].show(H.TEMP_DAY)
     a.render(a.mono())
-    cols = [[y for y in range(9, 53) if get_pixel(a.buf, x, y)] for x in range(47, 115)]
+    cols = [[y for y in range(9, 53) if get_pixel(a.buf, x, y)] for x in range(45, 113)]
     line = [c for c in cols if len(c) < 5]              # the others are the dotted hours
     assert len(line) == 64 and line == [line[0]] * 64 and len(line[0]) == 1
 

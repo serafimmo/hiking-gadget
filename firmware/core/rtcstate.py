@@ -8,7 +8,7 @@ def save(app):
     wall = app.hal.wall_ms()
     dl = app.timer.deadline()
     d = {"m": now, "w": wall, "sw": app.sw.dump(), "tm": app.timer.dump(),
-         "lk": app.lock10, "ix": app.idx, "off": app.off,
+         "lk": app.lock10, "ix": app.idx, "off": app.off, "ca": app.clock.corr_at,
          "wd": None if dl is None else wall + dl - now}     # main.py re-sleeps with this
     try:
         app.hal.rtc_save(json.dumps(d).encode())
@@ -25,7 +25,11 @@ def load(app, pages):
         return None
     if not isinstance(d, dict) or "m" not in d:
         return None
-    slept = max(0, app.hal.wall_ms() - int(d.get("w", 0)))
+    wall = app.hal.wall_ms()
+    slept = max(0, wall - int(d.get("w", 0)))
+    ca = d.get("ca")
+    if isinstance(ca, int) and ca <= wall:      # the drift of the time asleep is still to correct
+        app.clock.corr_at = ca
     app.sw.load(d.get("sw", ()))
     app.timer.load(d.get("tm", ()))
     lk = d.get("lk")
